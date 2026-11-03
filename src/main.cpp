@@ -40,6 +40,8 @@ Rect sprite_uv(int column, int row) {
 struct SpritePixels {
   uint32_t width = 0;
   uint32_t height = 0;
+  float pivot_x = 0.0F;
+  float pivot_y = 0.0F;
   std::vector<uint8_t> rgba;
 };
 
@@ -59,15 +61,65 @@ std::array<SpritePixels, 4> corner_variants(
   const uint32_t source_width = x1 - x0;
   const uint32_t source_height = y1 - y0;
 
+  // The atlas corner's two straight arms are offset inside their tile. Find
+  // their center lines on clean sections of each arm so the bend can be
+  // placed around the center of a board cell.
+  const uint8_t* source = sheet.rgba();
+  const uint32_t vertical_probe_y = source_height / 4;
+  const uint32_t horizontal_probe_x = source_width * 3 / 4;
+  uint32_t vertical_min_x = source_width;
+  uint32_t vertical_max_x = 0;
+  for (uint32_t x = 0; x < source_width; ++x) {
+    const size_t alpha_offset =
+        static_cast<size_t>(y0 + vertical_probe_y) * sheet.row_stride() +
+        static_cast<size_t>(x0 + x) * 4 + 3;
+    if (source[alpha_offset] > 16) {
+      vertical_min_x = std::min(vertical_min_x, x);
+      vertical_max_x = x;
+    }
+  }
+  uint32_t horizontal_min_y = source_height;
+  uint32_t horizontal_max_y = 0;
+  for (uint32_t y = 0; y < source_height; ++y) {
+    const size_t alpha_offset =
+        static_cast<size_t>(y0 + y) * sheet.row_stride() +
+        static_cast<size_t>(x0 + horizontal_probe_x) * 4 + 3;
+    if (source[alpha_offset] > 16) {
+      horizontal_min_y = std::min(horizontal_min_y, y);
+      horizontal_max_y = y;
+    }
+  }
+  const float source_pivot_x =
+      (static_cast<float>(vertical_min_x + vertical_max_x) + 1.0F) * 0.5F;
+  const float source_pivot_y =
+      (static_cast<float>(horizontal_min_y + horizontal_max_y) + 1.0F) * 0.5F;
+
   std::array<SpritePixels, 4> variants;
   for (size_t turn = 0; turn < variants.size(); ++turn) {
     auto& variant = variants[turn];
     variant.width = (turn % 2 == 0) ? source_width : source_height;
     variant.height = (turn % 2 == 0) ? source_height : source_width;
     variant.rgba.resize(static_cast<size_t>(variant.width) * variant.height * 4);
+    switch (turn) {
+      case 1:
+        variant.pivot_x = source_height - source_pivot_y;
+        variant.pivot_y = source_pivot_x;
+        break;
+      case 2:
+        variant.pivot_x = source_width - source_pivot_x;
+        variant.pivot_y = source_height - source_pivot_y;
+        break;
+      case 3:
+        variant.pivot_x = source_pivot_y;
+        variant.pivot_y = source_width - source_pivot_x;
+        break;
+      default:
+        variant.pivot_x = source_pivot_x;
+        variant.pivot_y = source_pivot_y;
+        break;
+    }
   }
 
-  const uint8_t* source = sheet.rgba();
   for (uint32_t y = 0; y < source_height; ++y) {
     for (uint32_t x = 0; x < source_width; ++x) {
       const uint8_t* source_pixel =
@@ -166,6 +218,10 @@ class Snake final : public Game {
           std::span<const uint8_t>(corner.rgba)};
       if (!assets.create_image(corner_pixels, &corner_sprites_[turn], error))
         return false;
+      corner_pivot_x_[turn] = corner.pivot_x;
+      corner_pivot_y_[turn] = corner.pivot_y;
+      corner_width_[turn] = corner.width;
+      corner_height_[turn] = corner.height;
     }
     return true;
   }
@@ -263,6 +319,11 @@ class Snake final : public Game {
       int column = 0;
       int row = 0;
       float scale = 1.5F;
+      bool corner_sprite = false;
+      float pivot_x = 0.0F;
+      float pivot_y = 0.0F;
+      uint32_t pivot_width = 0;
+      uint32_t pivot_height = 0;
       if (index == 0) {
         column = head_sprite_column(direction_);
         row = 0;
@@ -289,11 +350,20 @@ class Snake final : public Game {
           const size_t turn = corner_turn(toward_head, toward_tail);
           sprite = corner_sprites_[turn];
           uv = {0.0F, 0.0F, 1.0F, 1.0F};
+          corner_sprite = true;
+          pivot_x = corner_pivot_x_[turn];
+          pivot_y = corner_pivot_y_[turn];
+          pivot_width = corner_width_[turn];
+          pivot_height = corner_height_[turn];
         }
       }
       if (sprite == sprite_sheet_id_) uv = sprite_uv(column, row);
-      canvas.draw_image(sprite, sprite_bounds(snake_[index], left, actual_top,
-                                              cell_size, scale), uv);
+      const Rect bounds = corner_sprite
+          ? pivot_sprite_bounds(snake_[index], left, actual_top, cell_size,
+                                scale, pivot_x, pivot_y, pivot_width,
+                                pivot_height)
+          : sprite_bounds(snake_[index], left, actual_top, cell_size, scale);
+      canvas.draw_image(sprite, bounds, uv);
     }
 
     // Keep a font-free score strip above the sprite bounds. The count wraps
@@ -318,6 +388,21 @@ class Snake final : public Game {
     const float center_x = left + (static_cast<float>(cell.x) + 0.5F) * cell_size;
     const float center_y = top + (static_cast<float>(cell.y) + 0.5F) * cell_size;
     return {center_x - size * 0.5F, center_y - size * 0.5F, size, size};
+  }
+
+  static Rect pivot_sprite_bounds(Cell cell, float left, float top,
+                                  float cell_size, float scale,
+                                  float pivot_x, float pivot_y,
+                                  uint32_t texture_width,
+                                  uint32_t texture_height) {
+    const float size = cell_size * scale;
+    const float center_x =
+        left + (static_cast<float>(cell.x) + 0.5F) * cell_size;
+    const float center_y =
+        top + (static_cast<float>(cell.y) + 0.5F) * cell_size;
+    const float pivot_u = pivot_x / static_cast<float>(texture_width);
+    const float pivot_v = pivot_y / static_cast<float>(texture_height);
+    return {center_x - pivot_u * size, center_y - pivot_v * size, size, size};
   }
 
   static Rect cell_rect(Cell cell, float left, float top, float size) {
@@ -374,6 +459,10 @@ class Snake final : public Game {
   plainroot::image::Image sprite_sheet_;
   ImageId sprite_sheet_id_ = 0;
   std::array<ImageId, 4> corner_sprites_{};
+  std::array<float, 4> corner_pivot_x_{};
+  std::array<float, 4> corner_pivot_y_{};
+  std::array<uint32_t, 4> corner_width_{};
+  std::array<uint32_t, 4> corner_height_{};
   Cell food_{};
   Cell direction_{1, 0};
   Cell next_direction_{1, 0};
