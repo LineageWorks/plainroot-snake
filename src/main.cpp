@@ -4,6 +4,8 @@
 #include <linux/input-event-codes.h>
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <iostream>
@@ -33,6 +35,72 @@ constexpr Direction kLeft = 3;
 Rect sprite_uv(int column, int row) {
   constexpr float tile = 1.0F / 5.0F;
   return {column * tile, row * tile, tile, tile};
+}
+
+struct SpritePixels {
+  uint32_t width = 0;
+  uint32_t height = 0;
+  std::vector<uint8_t> rgba;
+};
+
+std::array<SpritePixels, 4> corner_variants(
+    const plainroot::image::Image& sheet) {
+  constexpr uint32_t grid_size = 5;
+  constexpr uint32_t corner_column = 2;
+  constexpr uint32_t corner_row = 1;
+  const auto boundary = [](uint32_t dimension, uint32_t index) {
+    return static_cast<uint32_t>(std::lround(
+        static_cast<double>(dimension) * index / grid_size));
+  };
+  const uint32_t x0 = boundary(sheet.width(), corner_column);
+  const uint32_t x1 = boundary(sheet.width(), corner_column + 1);
+  const uint32_t y0 = boundary(sheet.height(), corner_row);
+  const uint32_t y1 = boundary(sheet.height(), corner_row + 1);
+  const uint32_t source_width = x1 - x0;
+  const uint32_t source_height = y1 - y0;
+
+  std::array<SpritePixels, 4> variants;
+  for (size_t turn = 0; turn < variants.size(); ++turn) {
+    auto& variant = variants[turn];
+    variant.width = (turn % 2 == 0) ? source_width : source_height;
+    variant.height = (turn % 2 == 0) ? source_height : source_width;
+    variant.rgba.resize(static_cast<size_t>(variant.width) * variant.height * 4);
+  }
+
+  const uint8_t* source = sheet.rgba();
+  for (uint32_t y = 0; y < source_height; ++y) {
+    for (uint32_t x = 0; x < source_width; ++x) {
+      const uint8_t* source_pixel =
+          source + static_cast<size_t>(y0 + y) * sheet.row_stride() +
+          static_cast<size_t>(x0 + x) * 4;
+      for (size_t turn = 0; turn < variants.size(); ++turn) {
+        uint32_t destination_x = x;
+        uint32_t destination_y = y;
+        switch (turn) {
+          case 1:
+            destination_x = source_height - 1 - y;
+            destination_y = x;
+            break;
+          case 2:
+            destination_x = source_width - 1 - x;
+            destination_y = source_height - 1 - y;
+            break;
+          case 3:
+            destination_x = y;
+            destination_y = source_width - 1 - x;
+            break;
+          default: break;
+        }
+        auto& variant = variants[turn];
+        uint8_t* destination_pixel =
+            variant.rgba.data() +
+            (static_cast<size_t>(destination_y) * variant.width +
+             destination_x) * 4;
+        std::copy_n(source_pixel, 4, destination_pixel);
+      }
+    }
+  }
+  return variants;
 }
 
 std::filesystem::path locate_sprite_sheet() {
@@ -87,7 +155,19 @@ class Snake final : public Game {
         sprite_sheet_.row_stride(),
         std::span<const uint8_t>(sprite_sheet_.rgba(),
                                  sprite_sheet_.byte_count())};
-    return assets.create_image(pixels, &sprite_sheet_id_, error);
+    if (!assets.create_image(pixels, &sprite_sheet_id_, error)) return false;
+
+    const auto corners = corner_variants(sprite_sheet_);
+    for (size_t turn = 0; turn < corners.size(); ++turn) {
+      const auto& corner = corners[turn];
+      const ImagePixels corner_pixels{
+          corner.width, corner.height,
+          static_cast<size_t>(corner.width) * 4,
+          std::span<const uint8_t>(corner.rgba)};
+      if (!assets.create_image(corner_pixels, &corner_sprites_[turn], error))
+        return false;
+    }
+    return true;
   }
 
   bool on_key(const KeyEvent& event) override {
@@ -178,6 +258,8 @@ class Snake final : public Game {
                       sprite_bounds(food_, left, actual_top, cell_size, 1.3F),
                       sprite_uv(0, 3));
     for (size_t index = snake_.size(); index-- > 0;) {
+      ImageId sprite = sprite_sheet_id_;
+      Rect uv{};
       int column = 0;
       int row = 0;
       float scale = 1.5F;
@@ -195,15 +277,23 @@ class Snake final : public Game {
             direction_between(snake_[index], snake_[index - 1]);
         const Direction toward_tail =
             direction_between(snake_[index], snake_[index + 1]);
-        const auto [body_column, body_row] =
-            body_sprite(toward_head, toward_tail);
-        column = body_column;
-        row = body_row;
+        if ((toward_head == kUp && toward_tail == kDown) ||
+            (toward_head == kDown && toward_tail == kUp)) {
+          column = 0;
+          row = 1;
+        } else if ((toward_head == kLeft && toward_tail == kRight) ||
+                   (toward_head == kRight && toward_tail == kLeft)) {
+          column = 1;
+          row = 1;
+        } else {
+          const size_t turn = corner_turn(toward_head, toward_tail);
+          sprite = corner_sprites_[turn];
+          uv = {0.0F, 0.0F, 1.0F, 1.0F};
+        }
       }
-      canvas.draw_image(sprite_sheet_id_,
-                        sprite_bounds(snake_[index], left, actual_top,
-                                      cell_size, scale),
-                        sprite_uv(column, row));
+      if (sprite == sprite_sheet_id_) uv = sprite_uv(column, row);
+      canvas.draw_image(sprite, sprite_bounds(snake_[index], left, actual_top,
+                                              cell_size, scale), uv);
     }
 
     // Keep a font-free score strip above the sprite bounds. The count wraps
@@ -250,24 +340,17 @@ class Snake final : public Game {
     return kUp;
   }
 
-  static std::pair<int, int> body_sprite(Direction first, Direction second) {
-    if ((first == kUp && second == kDown) ||
-        (first == kDown && second == kUp))
-      return {0, 1};
-    if ((first == kLeft && second == kRight) ||
-        (first == kRight && second == kLeft))
-      return {1, 1};
-
+  static size_t corner_turn(Direction first, Direction second) {
     if ((first == kUp && second == kRight) ||
         (first == kRight && second == kUp))
-      return {2, 1};
+      return 0;
     if ((first == kRight && second == kDown) ||
         (first == kDown && second == kRight))
-      return {0, 2};
+      return 1;
     if ((first == kDown && second == kLeft) ||
         (first == kLeft && second == kDown))
-      return {3, 1};
-    return {4, 1};
+      return 2;
+    return 3;
   }
 
   void restart() {
@@ -290,6 +373,7 @@ class Snake final : public Game {
   std::vector<Cell> snake_;
   plainroot::image::Image sprite_sheet_;
   ImageId sprite_sheet_id_ = 0;
+  std::array<ImageId, 4> corner_sprites_{};
   Cell food_{};
   Cell direction_{1, 0};
   Cell next_direction_{1, 0};
