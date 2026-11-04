@@ -366,16 +366,7 @@ class Snake final : public Game {
       canvas.draw_image(sprite, bounds, uv);
     }
 
-    // Keep a font-free score strip above the sprite bounds. The count wraps
-    // after 24 marks.
-    const int marks = score_ % 24;
-    for (int mark = 0; mark < marks; ++mark) {
-      const float size = std::max(3.0F, std::min(7.0F, cell_size * 0.38F));
-      const float gap = size * 0.55F;
-      canvas.fill_rect({left + mark * (size + gap),
-                        actual_top - cell_size * 1.55F,
-                        size, size}, head_color);
-    }
+    draw_score(canvas, left, actual_top, cell_size, head_color);
   }
 
  private:
@@ -403,6 +394,45 @@ class Snake final : public Game {
     const float pivot_u = pivot_x / static_cast<float>(texture_width);
     const float pivot_v = pivot_y / static_cast<float>(texture_height);
     return {center_x - pivot_u * size, center_y - pivot_v * size, size, size};
+  }
+
+  void draw_score(Canvas& canvas, float left, float board_top,
+                  float cell_size, Color color) const {
+    constexpr std::array<std::array<uint8_t, 5>, 10> digits{{
+        {{0b111, 0b101, 0b101, 0b101, 0b111}},
+        {{0b010, 0b110, 0b010, 0b010, 0b111}},
+        {{0b111, 0b001, 0b111, 0b100, 0b111}},
+        {{0b111, 0b001, 0b111, 0b001, 0b111}},
+        {{0b101, 0b101, 0b111, 0b001, 0b001}},
+        {{0b111, 0b100, 0b111, 0b001, 0b111}},
+        {{0b111, 0b100, 0b111, 0b101, 0b111}},
+        {{0b111, 0b001, 0b001, 0b001, 0b001}},
+        {{0b111, 0b101, 0b111, 0b101, 0b111}},
+        {{0b111, 0b101, 0b111, 0b001, 0b111}},
+    }};
+
+    const float pixel = std::max(1.0F, cell_size * 0.15F);
+    const float text_height = pixel * 5.0F;
+    const float row_y = board_top - cell_size * 0.98F;
+    const float icon_size = cell_size * 0.78F;
+    const float icon_y = row_y + (text_height - icon_size) * 0.5F;
+    canvas.draw_image(sprite_sheet_id_, {left, icon_y, icon_size, icon_size},
+                      sprite_uv(0, 3));
+
+    float digit_x = left + icon_size + cell_size * 0.18F;
+    const std::string value = std::to_string(score_);
+    for (const char character : value) {
+      if (character < '0' || character > '9') continue;
+      const auto& glyph = digits[static_cast<size_t>(character - '0')];
+      for (size_t row = 0; row < glyph.size(); ++row) {
+        for (uint8_t column = 0; column < 3; ++column) {
+          if ((glyph[row] & (1U << (2U - column))) == 0) continue;
+          canvas.fill_rect({digit_x + column * pixel,
+                            row_y + row * pixel, pixel, pixel}, color);
+        }
+      }
+      digit_x += pixel * 4.0F;
+    }
   }
 
   static Rect cell_rect(Cell cell, float left, float top, float size) {
