@@ -11,5 +11,6 @@ arm centerlines are aligned to each board cell's center so bends meet straight
 segments cleanly.
 
 Use the root workspace's `./scripts/run-snake.sh` to build and launch it. Move
-with the arrow keys. The apple counter above the board shows the score; after a
-collision, press Space or Enter to restart.
+with the arrow keys. The apple counter above the board shows the score and the
+timer shows elapsed play time. After a collision, press Space or Enter to
+restart.

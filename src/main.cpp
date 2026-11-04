@@ -45,6 +45,19 @@ struct SpritePixels {
   std::vector<uint8_t> rgba;
 };
 
+constexpr std::array<std::array<uint8_t, 5>, 10> kDigitGlyphs{{
+    {{0b111, 0b101, 0b101, 0b101, 0b111}},
+    {{0b010, 0b110, 0b010, 0b010, 0b111}},
+    {{0b111, 0b001, 0b111, 0b100, 0b111}},
+    {{0b111, 0b001, 0b111, 0b001, 0b111}},
+    {{0b101, 0b101, 0b111, 0b001, 0b001}},
+    {{0b111, 0b100, 0b111, 0b001, 0b111}},
+    {{0b111, 0b100, 0b111, 0b101, 0b111}},
+    {{0b111, 0b001, 0b001, 0b001, 0b001}},
+    {{0b111, 0b101, 0b111, 0b101, 0b111}},
+    {{0b111, 0b101, 0b111, 0b001, 0b111}},
+}};
+
 std::array<SpritePixels, 4> corner_variants(
     const plainroot::image::Image& sheet) {
   constexpr uint32_t grid_size = 5;
@@ -250,8 +263,12 @@ class Snake final : public Game {
 
   bool update(double fixed_seconds) override {
     if (over_) return false;
+    const auto previous_second = static_cast<uint64_t>(elapsed_seconds_);
+    elapsed_seconds_ += fixed_seconds;
+    const bool time_changed =
+        static_cast<uint64_t>(elapsed_seconds_) != previous_second;
     movement_accumulator_ += fixed_seconds;
-    if (movement_accumulator_ < move_interval_) return false;
+    if (movement_accumulator_ < move_interval_) return time_changed;
     movement_accumulator_ -= move_interval_;
     direction_ = next_direction_;
 
@@ -366,7 +383,7 @@ class Snake final : public Game {
       canvas.draw_image(sprite, bounds, uv);
     }
 
-    draw_score(canvas, left, actual_top, cell_size, head_color);
+    draw_score(canvas, left, actual_top, board_width, cell_size, head_color);
   }
 
  private:
@@ -397,20 +414,7 @@ class Snake final : public Game {
   }
 
   void draw_score(Canvas& canvas, float left, float board_top,
-                  float cell_size, Color color) const {
-    constexpr std::array<std::array<uint8_t, 5>, 10> digits{{
-        {{0b111, 0b101, 0b101, 0b101, 0b111}},
-        {{0b010, 0b110, 0b010, 0b010, 0b111}},
-        {{0b111, 0b001, 0b111, 0b100, 0b111}},
-        {{0b111, 0b001, 0b111, 0b001, 0b111}},
-        {{0b101, 0b101, 0b111, 0b001, 0b001}},
-        {{0b111, 0b100, 0b111, 0b001, 0b111}},
-        {{0b111, 0b100, 0b111, 0b101, 0b111}},
-        {{0b111, 0b001, 0b001, 0b001, 0b001}},
-        {{0b111, 0b101, 0b111, 0b101, 0b111}},
-        {{0b111, 0b101, 0b111, 0b001, 0b111}},
-    }};
-
+                  float board_width, float cell_size, Color color) const {
     const float pixel = std::max(1.0F, cell_size * 0.15F);
     const float text_height = pixel * 5.0F;
     const float row_y = board_top - cell_size * 0.98F;
@@ -421,17 +425,45 @@ class Snake final : public Game {
 
     float digit_x = left + icon_size + cell_size * 0.18F;
     const std::string value = std::to_string(score_);
-    for (const char character : value) {
+    draw_bitmap_text(canvas, value, digit_x, row_y, pixel, color);
+
+    const uint64_t total_seconds = static_cast<uint64_t>(elapsed_seconds_);
+    const uint64_t minutes = total_seconds / 60;
+    const uint64_t seconds = total_seconds % 60;
+    std::string time = std::to_string(minutes) + ":";
+    if (seconds < 10) time += '0';
+    time += std::to_string(seconds);
+    const float time_width = bitmap_text_width(time, pixel);
+    draw_bitmap_text(canvas, time, left + board_width - time_width, row_y,
+                     pixel, color);
+  }
+
+  static float bitmap_text_width(const std::string& text, float pixel) {
+    float width = 0.0F;
+    for (const char character : text)
+      width += character == ':' ? pixel * 2.0F : pixel * 4.0F;
+    return std::max(0.0F, width - pixel);
+  }
+
+  static void draw_bitmap_text(Canvas& canvas, const std::string& text,
+                               float x, float y, float pixel, Color color) {
+    for (const char character : text) {
+      if (character == ':') {
+        canvas.fill_rect({x + pixel, y + pixel, pixel, pixel}, color);
+        canvas.fill_rect({x + pixel, y + pixel * 3.0F, pixel, pixel}, color);
+        x += pixel * 2.0F;
+        continue;
+      }
       if (character < '0' || character > '9') continue;
-      const auto& glyph = digits[static_cast<size_t>(character - '0')];
+      const auto& glyph = kDigitGlyphs[static_cast<size_t>(character - '0')];
       for (size_t row = 0; row < glyph.size(); ++row) {
         for (uint8_t column = 0; column < 3; ++column) {
           if ((glyph[row] & (1U << (2U - column))) == 0) continue;
-          canvas.fill_rect({digit_x + column * pixel,
-                            row_y + row * pixel, pixel, pixel}, color);
+          canvas.fill_rect({x + column * pixel, y + row * pixel, pixel, pixel},
+                           color);
         }
       }
-      digit_x += pixel * 4.0F;
+      x += pixel * 4.0F;
     }
   }
 
@@ -473,6 +505,7 @@ class Snake final : public Game {
     direction_ = {1, 0};
     next_direction_ = direction_;
     movement_accumulator_ = 0.0;
+    elapsed_seconds_ = 0.0;
     score_ = 0;
     over_ = false;
     place_food();
@@ -498,6 +531,7 @@ class Snake final : public Game {
   Cell next_direction_{1, 0};
   std::mt19937 random_;
   double movement_accumulator_ = 0.0;
+  double elapsed_seconds_ = 0.0;
   int score_ = 0;
   bool over_ = false;
 };
