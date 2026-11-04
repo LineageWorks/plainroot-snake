@@ -241,6 +241,10 @@ class Snake final : public Game {
     return true;
   }
 
+  bool ui_visible() const noexcept override {
+    return screen_ != Screen::playing;
+  }
+
   bool should_exit() const override {
     return exit_requested_ || language_restart_requested_;
   }
