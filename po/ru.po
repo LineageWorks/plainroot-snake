@@ -1,0 +1,89 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: plainroot-snake 0.1.0\n"
+"Report-Msgid-Bugs-To: https://github.com/LineageWorks/plainroot-snake/issues\n"
+"POT-Creation-Date: 2026-11-04 00:00+0000\n"
+"PO-Revision-Date: 2026-11-04 00:00+0000\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+msgid "Plainroot Snake"
+msgstr "Змейка Plainroot"
+
+msgid "Snake"
+msgstr "Змейка"
+
+msgid "Ready for a round?"
+msgstr "Готовы сыграть?"
+
+msgid "Start"
+msgstr "Начать"
+
+msgid "Options"
+msgstr "Настройки"
+
+msgid "Exit"
+msgstr "Выход"
+
+msgid "Paused"
+msgstr "Пауза"
+
+msgid "Resume"
+msgstr "Продолжить"
+
+msgid "Movement keys"
+msgstr "Клавиши движения"
+
+msgid "Arrow keys"
+msgstr "Клавиши со стрелками"
+
+msgid "Language"
+msgstr "Язык"
+
+msgid "Choose language"
+msgstr "Выберите язык"
+
+msgid "System default"
+msgstr "Язык системы"
+
+msgid "English"
+msgstr "Английский"
+
+msgid "Deutsch"
+msgstr "Немецкий"
+
+msgid "Русский"
+msgstr "Русский"
+
+msgid "العربية"
+msgstr "Арабский"
+
+msgid "עברית"
+msgstr "Иврит"
+
+msgid "Restart to apply language"
+msgstr "Перезапустить для смены языка"
+
+msgid "Restart the game to apply the language."
+msgstr "Перезапустите игру, чтобы применить язык."
+
+msgid "Unable to save options."
+msgstr "Не удалось сохранить настройки."
+
+msgid "Back"
+msgstr "Назад"
+
+msgid "Game over"
+msgstr "Игра окончена"
+
+msgid "Final score: "
+msgstr "Итоговый счёт: "
+
+msgid "Play again"
+msgstr "Играть снова"
+
+msgid "Main menu"
+msgstr "Главное меню"

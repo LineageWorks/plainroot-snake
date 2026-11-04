@@ -1,0 +1,89 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: plainroot-snake 0.1.0\n"
+"Report-Msgid-Bugs-To: https://github.com/LineageWorks/plainroot-snake/issues\n"
+"POT-Creation-Date: 2026-11-04 00:00+0000\n"
+"PO-Revision-Date: 2026-11-04 00:00+0000\n"
+"Language: he\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Plainroot Snake"
+msgstr "נחש Plainroot"
+
+msgid "Snake"
+msgstr "נחש"
+
+msgid "Ready for a round?"
+msgstr "מוכנים לסיבוב?"
+
+msgid "Start"
+msgstr "התחלה"
+
+msgid "Options"
+msgstr "אפשרויות"
+
+msgid "Exit"
+msgstr "יציאה"
+
+msgid "Paused"
+msgstr "מושהה"
+
+msgid "Resume"
+msgstr "המשך"
+
+msgid "Movement keys"
+msgstr "מקשי תנועה"
+
+msgid "Arrow keys"
+msgstr "מקשי חצים"
+
+msgid "Language"
+msgstr "שפה"
+
+msgid "Choose language"
+msgstr "בחירת שפה"
+
+msgid "System default"
+msgstr "ברירת מחדל של המערכת"
+
+msgid "English"
+msgstr "אנגלית"
+
+msgid "Deutsch"
+msgstr "גרמנית"
+
+msgid "Русский"
+msgstr "רוסית"
+
+msgid "العربية"
+msgstr "ערבית"
+
+msgid "עברית"
+msgstr "עברית"
+
+msgid "Restart to apply language"
+msgstr "הפעלה מחדש להחלת השפה"
+
+msgid "Restart the game to apply the language."
+msgstr "הפעילו מחדש את המשחק כדי להחיל את השפה."
+
+msgid "Unable to save options."
+msgstr "לא ניתן לשמור את האפשרויות."
+
+msgid "Back"
+msgstr "חזרה"
+
+msgid "Game over"
+msgstr "המשחק הסתיים"
+
+msgid "Final score: "
+msgstr "ניקוד סופי: "
+
+msgid "Play again"
+msgstr "משחק נוסף"
+
+msgid "Main menu"
+msgstr "תפריט ראשי"
