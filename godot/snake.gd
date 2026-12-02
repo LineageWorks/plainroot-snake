@@ -2,6 +2,7 @@ extends Control
 
 enum Screen { TITLE, PLAYING, PAUSED, OPTIONS, GAME_OVER }
 
+const GAME_ID := "snake"
 const LANGUAGES := ["system", "en", "de", "ru", "ar", "he"]
 const KEY_SCHEMES := [
 	[KEY_UP, KEY_RIGHT, KEY_DOWN, KEY_LEFT],
@@ -10,12 +11,14 @@ const KEY_SCHEMES := [
 const DIRECTIONS := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 
 var simulation := SnakeSimulation.new()
+var preferences := PlainrootGamePreferences.new()
+var tokens := PlainrootTheme.new().get_tokens(true)
 var screen := Screen.TITLE
 var options_origin := Screen.TITLE
 var controls := "arrows"
 var language := "system"
 var system_locale := ""
-var layer: CenterContainer
+var layer: Control
 var card: PanelContainer
 var rows: VBoxContainer
 var save_status: Label
@@ -24,9 +27,9 @@ var language_choice: OptionButton
 
 func _ready() -> void:
 	system_locale = TranslationServer.get_locale()
-	var preferences := simulation.read_preferences()
-	controls = preferences.controls
-	language = preferences.language
+	var stored := preferences.read(GAME_ID, {"controls": "arrows", "language": "system"})
+	controls = "wasd" if stored.controls == "wasd" else "arrows"
+	language = stored.language if stored.language in LANGUAGES else "system"
 	_apply_language()
 	$Board.simulation = simulation
 	resized.connect(_resize_menu)
@@ -79,6 +82,8 @@ func _show(next: Screen) -> void:
 		card = null
 	if screen == Screen.PLAYING:
 		return
+	if screen == Screen.PAUSED and _try_pause_probe():
+		return
 	_make_menu()
 	match screen:
 		Screen.TITLE:
@@ -105,27 +110,47 @@ func _show(next: Screen) -> void:
 			save_status = _label("")
 			save_status.hide()
 			_button(tr("Back"), func() -> void: _show(options_origin))
-			movement_choice.grab_focus.call_deferred()
+			movement_choice.grab_focus()
 		Screen.GAME_OVER:
 			_label(tr("Game over"), 28)
 			_label(tr("Final score: %d") % simulation.get_score())
 			_button(tr("Play again"), _start, true)
 			_button(tr("Main menu"), func() -> void: _show(Screen.TITLE))
 
+func _try_pause_probe() -> bool:
+	var font := OS.get_environment("PLAINROOT_GODOT_PROBE_FONT")
+	if font.is_empty():
+		return false
+	var overlay := preload("res://pause_overlay.gd").new()
+	if not overlay.setup(font, TranslationServer.get_locale(), is_layout_rtl(),
+			tr("Paused"), PackedStringArray([tr("Resume"), tr("Options"), tr("Exit")])):
+		overlay.free()
+		return false
+	overlay.action_selected.connect(func(index: int) -> void:
+		match index:
+			0: _resume()
+			1: _options()
+			2: get_tree().quit()
+	)
+	layer = overlay
+	add_child(layer)
+	layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return true
+
 func _make_menu() -> void:
 	layer = CenterContainer.new()
 	add_child(layer)
 	layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	card = PanelContainer.new()
-	card.add_theme_stylebox_override("panel", _surface(Color("#252a33"), 24, 0))
+	card.add_theme_stylebox_override("panel", _surface(tokens.surface_container, 24, 0))
 	layer.add_child(card)
 	_resize_menu()
 	var inset := MarginContainer.new()
 	for edge in ["left", "top", "right", "bottom"]:
-		inset.add_theme_constant_override("margin_" + edge, 24)
+		inset.add_theme_constant_override("margin_" + edge, roundi(tokens.space_6))
 	card.add_child(inset)
 	rows = VBoxContainer.new()
-	rows.add_theme_constant_override("separation", 12)
+	rows.add_theme_constant_override("separation", roundi(tokens.space_3))
 	inset.add_child(rows)
 
 func _resize_menu() -> void:
@@ -137,7 +162,7 @@ func _surface(color: Color, radius: int, border: int) -> StyleBoxFlat:
 	style.bg_color = color
 	style.set_corner_radius_all(radius)
 	style.set_border_width_all(border)
-	style.border_color = Color("#b1c6ff")
+	style.border_color = tokens.primary
 	style.content_margin_left = 14
 	style.content_margin_right = 14
 	return style
@@ -157,18 +182,18 @@ func _button(text: String, callback: Callable, primary: bool = false) -> void:
 	button.pressed.connect(callback)
 	button.add_theme_stylebox_override("focus", _surface(Color.TRANSPARENT, 22, 2))
 	if primary:
-		button.add_theme_stylebox_override("normal", _surface(Color("#b1c6ff"), 22, 0))
-		button.add_theme_stylebox_override("hover", _surface(Color("#c4d4ff"), 22, 0))
-		button.add_theme_stylebox_override("pressed", _surface(Color("#9bb5ff"), 22, 0))
+		button.add_theme_stylebox_override("normal", _surface(tokens.primary, 22, 0))
+		button.add_theme_stylebox_override("hover", _surface(tokens.primary.lerp(tokens.on_primary, 0.08), 22, 0))
+		button.add_theme_stylebox_override("pressed", _surface(tokens.primary.lerp(tokens.on_primary, 0.14), 22, 0))
 		for role in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-			button.add_theme_color_override(role, Color("#172c57"))
+			button.add_theme_color_override(role, tokens.on_primary)
 	else:
 		button.add_theme_stylebox_override("normal", _surface(Color.TRANSPARENT, 22, 0))
-		button.add_theme_stylebox_override("hover", _surface(Color("#343c50"), 22, 0))
-		button.add_theme_stylebox_override("pressed", _surface(Color("#414b62"), 22, 0))
+		button.add_theme_stylebox_override("hover", _surface(tokens.surface_container_high, 22, 0))
+		button.add_theme_stylebox_override("pressed", _surface(tokens.surface_container_high.lerp(tokens.on_surface, 0.12), 22, 0))
 	rows.add_child(button)
 	if primary:
-		button.grab_focus.call_deferred()
+		button.grab_focus()
 
 func _choice(label: String, values: Array[String]) -> OptionButton:
 	_label(label)
@@ -184,7 +209,7 @@ func _choice(label: String, values: Array[String]) -> OptionButton:
 
 func _controls_selected(index: int) -> void:
 	var next := "arrows" if index == 0 else "wasd"
-	if simulation.write_preferences(next, language):
+	if preferences.write(GAME_ID, {"controls": next, "language": language}):
 		controls = next
 		save_status.hide()
 	else:
@@ -193,11 +218,11 @@ func _controls_selected(index: int) -> void:
 
 func _language_selected(index: int) -> void:
 	var next: String = LANGUAGES[index]
-	if simulation.write_preferences(controls, next):
+	if preferences.write(GAME_ID, {"controls": controls, "language": next}):
 		language = next
 		_apply_language()
 		_show(Screen.OPTIONS)
-		language_choice.grab_focus.call_deferred()
+		language_choice.grab_focus()
 	else:
 		language_choice.select(LANGUAGES.find(language))
 		_show_save_failure()

@@ -1,10 +1,8 @@
-#include "preferences.hpp"
 #include "snake_model.hpp"
 
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/godot.hpp>
-#include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/packed_vector2_array.hpp>
 
 namespace plainroot::snake {
@@ -44,24 +42,6 @@ class SnakeSimulation final : public RefCounted {
   bool is_finished() const { return board_.finished(); }
   bool has_food() const { return board_.has_food(); }
 
-  Dictionary read_preferences() const {
-    const auto preferences = load_preferences(preferences_path());
-    Dictionary values;
-    values["controls"] = String(preferences.controls.c_str());
-    values["language"] = String(preferences.language.c_str());
-    return values;
-  }
-
-  bool write_preferences(const String& controls, const String& language) const {
-    const auto control_bytes = controls.utf8();
-    const auto language_bytes = language.utf8();
-    return save_preferences(
-        preferences_path(),
-        {std::string(control_bytes.get_data(), control_bytes.length()),
-         std::string(language_bytes.get_data(), language_bytes.length())},
-        nullptr);
-  }
-
  protected:
   static void _bind_methods() {
     ClassDB::bind_method(D_METHOD("reset"), &SnakeSimulation::reset);
@@ -76,8 +56,6 @@ class SnakeSimulation final : public RefCounted {
     ClassDB::bind_method(D_METHOD("get_elapsed_seconds"), &SnakeSimulation::get_elapsed_seconds);
     ClassDB::bind_method(D_METHOD("is_finished"), &SnakeSimulation::is_finished);
     ClassDB::bind_method(D_METHOD("has_food"), &SnakeSimulation::has_food);
-    ClassDB::bind_method(D_METHOD("read_preferences"), &SnakeSimulation::read_preferences);
-    ClassDB::bind_method(D_METHOD("write_preferences", "controls", "language"), &SnakeSimulation::write_preferences);
   }
 
  private:
