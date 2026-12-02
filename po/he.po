@@ -87,3 +87,7 @@ msgstr "משחק נוסף"
 
 msgid "Main menu"
 msgstr "תפריט ראשי"
+
+#, c-format
+msgid "Final score: %d"
+msgstr "תוצאה סופית: %d"

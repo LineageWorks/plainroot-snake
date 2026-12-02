@@ -1,0 +1,12 @@
+[configuration]
+entry_symbol = "plainroot_snake_library_init"
+compatibility_minimum = "4.8"
+
+[libraries]
+linux.x86_64 = "res://bin/libplainroot_snake_godot.so"
+
+[dependencies]
+linux.x86_64 = {
+"res://bin/libplainroot-config.so.1": "",
+"res://bin/libplainroot-core.so.0": "",
+}

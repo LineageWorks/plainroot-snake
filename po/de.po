@@ -87,3 +87,7 @@ msgstr "Nochmal spielen"
 
 msgid "Main menu"
 msgstr "Hauptmenü"
+
+#, c-format
+msgid "Final score: %d"
+msgstr "Endpunktzahl: %d"

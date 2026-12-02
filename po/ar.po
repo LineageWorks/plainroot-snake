@@ -87,3 +87,7 @@ msgstr "العب مجددًا"
 
 msgid "Main menu"
 msgstr "القائمة الرئيسية"
+
+#, c-format
+msgid "Final score: %d"
+msgstr "النتيجة النهائية: %d"

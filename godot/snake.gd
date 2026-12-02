@@ -1,0 +1,210 @@
+extends Control
+
+enum Screen { TITLE, PLAYING, PAUSED, OPTIONS, GAME_OVER }
+
+const LANGUAGES := ["system", "en", "de", "ru", "ar", "he"]
+const KEY_SCHEMES := [
+	[KEY_UP, KEY_RIGHT, KEY_DOWN, KEY_LEFT],
+	[KEY_W, KEY_D, KEY_S, KEY_A],
+]
+const DIRECTIONS := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
+
+var simulation := SnakeSimulation.new()
+var screen := Screen.TITLE
+var options_origin := Screen.TITLE
+var controls := "arrows"
+var language := "system"
+var system_locale := ""
+var layer: CenterContainer
+var card: PanelContainer
+var rows: VBoxContainer
+var save_status: Label
+var movement_choice: OptionButton
+var language_choice: OptionButton
+
+func _ready() -> void:
+	system_locale = TranslationServer.get_locale()
+	var preferences := simulation.read_preferences()
+	controls = preferences.controls
+	language = preferences.language
+	_apply_language()
+	$Board.simulation = simulation
+	resized.connect(_resize_menu)
+	_show(Screen.TITLE)
+
+func _physics_process(delta: float) -> void:
+	if screen != Screen.PLAYING:
+		return
+	if simulation.advance(delta):
+		$Board.queue_redraw()
+	if simulation.is_finished():
+		_show(Screen.GAME_OVER)
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not event is InputEventKey or not event.pressed or event.echo:
+		return
+	if event.physical_keycode == KEY_ESCAPE:
+		match screen:
+			Screen.PLAYING: _show(Screen.PAUSED)
+			Screen.PAUSED: _resume()
+			Screen.OPTIONS: _show(options_origin)
+			_: return
+		get_viewport().set_input_as_handled()
+		return
+	if screen == Screen.PLAYING:
+		var index: int = KEY_SCHEMES[1 if controls == "wasd" else 0].find(event.physical_keycode)
+		if index >= 0:
+			simulation.turn(DIRECTIONS[index])
+			get_viewport().set_input_as_handled()
+
+func _start() -> void:
+	simulation.reset()
+	_show(Screen.PLAYING)
+
+func _resume() -> void:
+	simulation.discard_partial_move()
+	_show(Screen.PLAYING)
+
+func _options() -> void:
+	options_origin = screen
+	_show(Screen.OPTIONS)
+
+func _show(next: Screen) -> void:
+	screen = next
+	$Board.queue_redraw()
+	if layer != null:
+		remove_child(layer)
+		layer.queue_free()
+		layer = null
+		card = null
+	if screen == Screen.PLAYING:
+		return
+	_make_menu()
+	match screen:
+		Screen.TITLE:
+			_label(tr("Snake"), 28)
+			_label(tr("Ready for a round?"))
+			_button(tr("Start"), _start, true)
+			_button(tr("Options"), _options)
+			_button(tr("Exit"), get_tree().quit)
+		Screen.PAUSED:
+			_label(tr("Paused"), 28)
+			_button(tr("Resume"), _resume, true)
+			_button(tr("Options"), _options)
+			_button(tr("Exit"), get_tree().quit)
+		Screen.OPTIONS:
+			_label(tr("Options"), 28)
+			movement_choice = _choice(tr("Movement keys"), [tr("Arrow keys"), "WASD"])
+			movement_choice.select(1 if controls == "wasd" else 0)
+			movement_choice.item_selected.connect(_controls_selected)
+			language_choice = _choice(tr("Language"), [
+				tr("System default"), tr("English"), tr("Deutsch"), tr("Русский"), tr("العربية"), tr("עברית"),
+			])
+			language_choice.select(LANGUAGES.find(language))
+			language_choice.item_selected.connect(_language_selected)
+			save_status = _label("")
+			save_status.hide()
+			_button(tr("Back"), func() -> void: _show(options_origin))
+			movement_choice.grab_focus.call_deferred()
+		Screen.GAME_OVER:
+			_label(tr("Game over"), 28)
+			_label(tr("Final score: %d") % simulation.get_score())
+			_button(tr("Play again"), _start, true)
+			_button(tr("Main menu"), func() -> void: _show(Screen.TITLE))
+
+func _make_menu() -> void:
+	layer = CenterContainer.new()
+	add_child(layer)
+	layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	card = PanelContainer.new()
+	card.add_theme_stylebox_override("panel", _surface(Color("#252a33"), 24, 0))
+	layer.add_child(card)
+	_resize_menu()
+	var inset := MarginContainer.new()
+	for edge in ["left", "top", "right", "bottom"]:
+		inset.add_theme_constant_override("margin_" + edge, 24)
+	card.add_child(inset)
+	rows = VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 12)
+	inset.add_child(rows)
+
+func _resize_menu() -> void:
+	if card != null:
+		card.custom_minimum_size.x = clampf(size.x - 48.0, 0.0, 340.0)
+
+func _surface(color: Color, radius: int, border: int) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.set_corner_radius_all(radius)
+	style.set_border_width_all(border)
+	style.border_color = Color("#b1c6ff")
+	style.content_margin_left = 14
+	style.content_margin_right = 14
+	return style
+
+func _label(text: String, font_size: int = 16) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", font_size)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rows.add_child(label)
+	return label
+
+func _button(text: String, callback: Callable, primary: bool = false) -> void:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size.y = 44
+	button.pressed.connect(callback)
+	button.add_theme_stylebox_override("focus", _surface(Color.TRANSPARENT, 22, 2))
+	if primary:
+		button.add_theme_stylebox_override("normal", _surface(Color("#b1c6ff"), 22, 0))
+		button.add_theme_stylebox_override("hover", _surface(Color("#c4d4ff"), 22, 0))
+		button.add_theme_stylebox_override("pressed", _surface(Color("#9bb5ff"), 22, 0))
+		for role in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			button.add_theme_color_override(role, Color("#172c57"))
+	else:
+		button.add_theme_stylebox_override("normal", _surface(Color.TRANSPARENT, 22, 0))
+		button.add_theme_stylebox_override("hover", _surface(Color("#343c50"), 22, 0))
+		button.add_theme_stylebox_override("pressed", _surface(Color("#414b62"), 22, 0))
+	rows.add_child(button)
+	if primary:
+		button.grab_focus.call_deferred()
+
+func _choice(label: String, values: Array[String]) -> OptionButton:
+	_label(label)
+	var choice := OptionButton.new()
+	choice.accessibility_name = label
+	choice.fit_to_longest_item = false
+	choice.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	choice.custom_minimum_size.y = 44
+	for value in values:
+		choice.add_item(value)
+	rows.add_child(choice)
+	return choice
+
+func _controls_selected(index: int) -> void:
+	var next := "arrows" if index == 0 else "wasd"
+	if simulation.write_preferences(next, language):
+		controls = next
+		save_status.hide()
+	else:
+		movement_choice.select(0 if controls == "arrows" else 1)
+		_show_save_failure()
+
+func _language_selected(index: int) -> void:
+	var next: String = LANGUAGES[index]
+	if simulation.write_preferences(controls, next):
+		language = next
+		_apply_language()
+		_show(Screen.OPTIONS)
+		language_choice.grab_focus.call_deferred()
+	else:
+		language_choice.select(LANGUAGES.find(language))
+		_show_save_failure()
+
+func _apply_language() -> void:
+	TranslationServer.set_locale(system_locale if language == "system" else language)
+
+func _show_save_failure() -> void:
+	save_status.text = tr("Unable to save options.")
+	save_status.show()

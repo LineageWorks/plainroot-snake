@@ -87,3 +87,7 @@ msgstr "Играть снова"
 
 msgid "Main menu"
 msgstr "Главное меню"
+
+#, c-format
+msgid "Final score: %d"
+msgstr "Итоговый счёт: %d"
