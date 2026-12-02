@@ -22,8 +22,11 @@ under `plainroot/games/snake/preferences.lua` in `XDG_CONFIG_HOME`.
 
 The trophy counter shows the score and the timer shows elapsed play time.
 Pickups follow the bundled [art pack manifest](godot/assets/pickups.json)
-for score, growth, and relative spawn weight. Each growth point adds one
-body segment. Extra segments appear on subsequent moves.
+for score, growth, and relative weights within each pickup group. A common
+pickup stays on the board. CPU, GPU, and Motherboard share a separate slot
+that opens after a random wait of 8–15 seconds of active play. A rare pickup
+expires after 10 seconds and flashes for its final 3 seconds. Pausing stops
+both timers. Each growth point adds one body segment on a successive move.
 At the end of a round, enter a name and save the score. Snake keeps the
 10 highest scores, with earlier entries first when scores are tied. Open
 High scores from the title screen to view the local table. Play again and

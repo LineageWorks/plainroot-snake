@@ -70,8 +70,8 @@ func advance_collection(delta: float) -> void:
 func clear_collection() -> void:
 	collected_pickup = ""
 
-func _sprite(frame: String, rect: Rect2) -> void:
-	draw_texture_rect_region(atlas, rect, frame_regions[frame])
+func _sprite(frame: String, rect: Rect2, tint: Color = Color.WHITE) -> void:
+	draw_texture_rect_region(atlas, rect, frame_regions[frame], tint)
 
 func _body_frame(first: Vector2i, second: Vector2i) -> String:
 	if first == -second:
@@ -115,6 +115,11 @@ func _draw() -> void:
 			draw_texture_rect(grid_tile, Rect2(origin + Vector2(x, y) * cell, extent), false)
 	if simulation.has_food():
 		_sprite(simulation.get_pickup_frame(), Rect2(origin + Vector2(simulation.get_food()) * cell, extent))
+	var rare_frame := simulation.get_rare_pickup_frame()
+	if not rare_frame.is_empty():
+		var rect := Rect2(origin + Vector2(simulation.get_rare_pickup_cell()) * cell, extent)
+		var opacity := 0.25 if simulation.is_rare_pickup_dimmed() else 1.0
+		_sprite(rare_frame, rect, Color(1.0, 1.0, 1.0, opacity))
 	var cells := simulation.get_cells()
 	for index in range(cells.size() - 1, -1, -1):
 		var rect := Rect2(origin + cells[index] * cell, extent)

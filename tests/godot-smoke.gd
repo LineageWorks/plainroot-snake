@@ -24,7 +24,6 @@ func check_pickups() -> bool:
 	var expected := {
 		"resistor": Vector2i(1, 1), "capacitor": Vector2i(1, 2), "diode": Vector2i(1, 4),
 		"led": Vector2i(1, 5), "crystal": Vector2i(1, 7), "chip": Vector2i(1, 10),
-		"cpu": Vector2i(1, 25), "gpu": Vector2i(2, 60), "motherboard": Vector2i(3, 100),
 	}
 	var simulation := SnakeSimulation.new()
 	for attempt in range(100_000):
@@ -58,8 +57,126 @@ func check_pickups() -> bool:
 			return true
 	return require(false, "missing collection coverage for " + str(expected.keys()))
 
+func safe_step(simulation: SnakeSimulation) -> bool:
+	var cells := simulation.get_cells()
+	var head := Vector2i(cells[0])
+	var forward := simulation.get_direction()
+	var right := Vector2i(-forward.y, forward.x)
+	var size := simulation.get_board_size()
+	for direction in [forward, right, -right]:
+		var next: Vector2i = head + direction
+		if not Rect2i(0, 0, size, size).has_point(next) or cells.has(Vector2(next)):
+			continue
+		if next == simulation.get_food() or (not simulation.get_rare_pickup_frame().is_empty() and
+			next == simulation.get_rare_pickup_cell()):
+			continue
+		simulation.turn(direction)
+		simulation.advance(0.14)
+		return not simulation.is_finished()
+	return false
+
+func wait_for_rare(simulation: SnakeSimulation) -> bool:
+	for step in range(110):
+		if not safe_step(simulation):
+			return false
+		if not simulation.get_rare_pickup_frame().is_empty():
+			return true
+	return false
+
+func check_rare_lifetime() -> bool:
+	var simulation := SnakeSimulation.new()
+	var common := simulation.get_food()
+	if not require(simulation.get_rare_pickup_frame().is_empty() and wait_for_rare(simulation),
+		"rare spawn has its own delay"):
+		return false
+	if not require(simulation.get_elapsed_seconds() >= 8, "rare waits at least eight seconds"):
+		return false
+	if not require(simulation.get_food() == common and simulation.get_rare_pickup_cell() != common
+		and simulation.get_score() == 0, "rare spawns alongside an uncollected common pickup"):
+		return false
+	var initial := simulation.get_rare_pickup_time_left()
+	if not require(initial > 9.86 and initial <= 10.0, "rare lifetime starts at ten seconds"):
+		return false
+	var dimmed := false
+	var visible_again := false
+	var last_time := initial
+	for step in range(75):
+		if simulation.get_rare_pickup_frame().is_empty():
+			break
+		last_time = simulation.get_rare_pickup_time_left()
+		if not require(last_time > 0.0 and last_time <= initial, "rare lifetime counts down"):
+			return false
+		if simulation.is_rare_pickup_dimmed():
+			if not require(last_time <= 3.0, "rare only flashes in the final three seconds"):
+				return false
+			dimmed = true
+		elif dimmed:
+			visible_again = true
+		if not require(safe_step(simulation), "survive the rare pickup timer"):
+			return false
+	return require(dimmed and visible_again and last_time <= 0.14 and simulation.get_food() == common
+		and simulation.get_rare_pickup_frame().is_empty() and simulation.get_rare_pickup_time_left() == 0.0
+		and not simulation.is_rare_pickup_dimmed(),
+		"flashing alternates before expiration and the common pickup stays")
+
+func path_to_rare(simulation: SnakeSimulation) -> Array[Vector2i]:
+	var cells := simulation.get_cells()
+	var bounds := Rect2i(0, 0, simulation.get_board_size(), simulation.get_board_size())
+	var head := Vector2i(cells[0])
+	var target := simulation.get_rare_pickup_cell()
+	var pending: Array[Vector2i] = [head]
+	var visited := {head: head}
+	var path: Array[Vector2i] = []
+	while not pending.is_empty() and not visited.has(target):
+		var current: Vector2i = pending.pop_front()
+		for direction in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+			var next: Vector2i = current + direction
+			if not bounds.has_point(next) or visited.has(next) or cells.has(Vector2(next)) or next == simulation.get_food():
+				continue
+			visited[next] = current
+			pending.append(next)
+	if visited.has(target):
+		while target != head:
+			var previous: Vector2i = visited[target]
+			path.push_front(target - previous)
+			target = previous
+	return path
+
+func check_rare_rewards() -> bool:
+	var expected := {"cpu": Vector2i(1, 25), "gpu": Vector2i(2, 60), "motherboard": Vector2i(3, 100)}
+	var simulation := SnakeSimulation.new()
+	for attempt in range(80):
+		simulation.reset()
+		if not wait_for_rare(simulation):
+			continue
+		var frame := simulation.get_rare_pickup_frame()
+		if not expected.has(frame):
+			continue
+		var path := path_to_rare(simulation)
+		if path.is_empty() or path.size() * 0.14 >= simulation.get_rare_pickup_time_left():
+			continue
+		var common := simulation.get_food()
+		var reward: Vector2i = expected[frame]
+		var start_size := simulation.get_cells().size()
+		for direction in path:
+			simulation.turn(direction)
+			simulation.advance(0.14)
+		if not require(simulation.get_score() == reward.y and simulation.get_last_collected_frame() == frame
+			and simulation.get_rare_pickup_frame().is_empty() and simulation.get_food() == common, frame + " reward and independent removal"):
+			return false
+		for growth in range(1, reward.x + 1):
+			if not require(simulation.get_cells().size() == start_size + growth and safe_step(simulation),
+				frame + " tail growth"):
+				return false
+		if not require(simulation.get_cells().size() == start_size + reward.x, frame + " growth ends"):
+			return false
+		expected.erase(frame)
+		if expected.is_empty():
+			return true
+	return require(false, "missing rare rewards for " + str(expected.keys()))
+
 func run() -> void:
-	if not check_pickups():
+	if not check_pickups() or not check_rare_lifetime() or not check_rare_rewards():
 		return
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)

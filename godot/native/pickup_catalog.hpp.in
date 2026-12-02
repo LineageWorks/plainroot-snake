@@ -6,8 +6,11 @@
 
 namespace plainroot::snake {
 
-inline constexpr std::array<Pickup, @pickup_count@> pickups{{
-@pickup_rows@}};
-inline constexpr int pickup_total_weight = @pickup_total_weight@;
+inline constexpr auto common_pickups = std::to_array<Pickup>({
+@common_rows@});
+inline constexpr auto rare_pickups = std::to_array<Pickup>({
+@rare_rows@});
+inline constexpr int common_weight = @common_weight@;
+inline constexpr int rare_weight = @rare_weight@;
 
 }  // namespace plainroot::snake

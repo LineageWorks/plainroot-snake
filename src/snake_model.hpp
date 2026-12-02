@@ -21,6 +21,11 @@ struct Pickup {
   int spawn_weight;
 };
 
+struct SpawnedPickup {
+  Cell cell;
+  const Pickup* kind = nullptr;
+};
+
 class Board {
  public:
   static constexpr int size = 20;
@@ -30,31 +35,40 @@ class Board {
   void reset();
   void turn(Cell requested);
   bool advance(double seconds);
-  void discard_partial_move() { accumulator_ = 0.0; }
+  void discard_partial_move() { next_move_ = elapsed_ + move_interval; }
 
   const std::vector<Cell>& cells() const { return cells_; }
   Cell direction() const { return direction_; }
-  Cell food() const { return food_; }
-  const Pickup& pickup() const { return *pickup_; }
+  Cell food() const { return common_.cell; }
+  const Pickup* pickup() const { return common_.kind; }
+  const SpawnedPickup& rare_pickup() const { return rare_; }
+  double rare_time_left() const;
+  bool rare_dimmed() const;
   const Pickup* last_collected() const { return last_collected_; }
   int score() const { return score_; }
   std::uint64_t elapsed_seconds() const {
     return static_cast<std::uint64_t>(elapsed_);
   }
   bool finished() const { return finished_; }
-  bool has_food() const { return cells_.size() < size * size; }
+  bool has_food() const { return common_.kind != nullptr; }
 
  private:
-  void place_food();
+  void move();
+  Cell free_cell(std::mt19937& random, const SpawnedPickup& blocked) const;
+  void place_common();
+  void schedule_rare();
+  void update_rare();
 
   std::vector<Cell> cells_;
   Cell direction_;
   Cell next_direction_;
-  Cell food_;
-  const Pickup* pickup_ = nullptr;
+  SpawnedPickup common_;
+  SpawnedPickup rare_;
   const Pickup* last_collected_ = nullptr;
-  std::mt19937 random_{0x504C4149U};
-  double accumulator_ = 0.0;
+  std::mt19937 common_random_{0x504C4149U};
+  std::mt19937 rare_random_{0x52415245U};
+  double next_move_ = move_interval;
+  double rare_deadline_ = 0.0;
   double elapsed_ = 0.0;
   int score_ = 0;
   int growth_remaining_ = 0;
