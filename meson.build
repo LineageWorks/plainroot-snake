@@ -19,7 +19,7 @@ subdir('po')
 
 executable(
   'plainroot-snake',
-  ['src/main.cpp', 'src/snake_game.cpp', 'src/preferences.cpp'],
+  ['src/main.cpp', 'src/snake_game.cpp', 'src/snake_model.cpp', 'src/preferences.cpp'],
   dependencies: [engine_dep, image_dep, core_dep, config_dep, i18n_dep],
   install: true,
 )

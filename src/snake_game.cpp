@@ -1,4 +1,5 @@
 #include "snake_game.hpp"
+#include "snake_model.hpp"
 
 #include <plainroot/config/config.hpp>
 #include <plainroot/core/filesystem.hpp>
@@ -14,7 +15,6 @@
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
-#include <random>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -175,11 +175,8 @@ std::array<SpritePixels, 4> corner_variants(
   return variants;
 }
 
-struct Cell {
-  int x = 0;
-  int y = 0;
-  bool operator==(const Cell&) const = default;
-};
+using plainroot::snake::Board;
+using plainroot::snake::Cell;
 
 enum class Screen { title, playing, paused, options, game_over };
 enum class Action { start, resume, options, back, exit, restart, main_menu,
@@ -195,11 +192,9 @@ class Snake final : public Game {
   Snake(plainroot::image::Image sprite_sheet,
         const std::filesystem::path& preferences_file,
         plainroot::snake::Preferences preferences)
-      : sprite_sheet_(std::move(sprite_sheet)), random_(0x504C4149U),
+      : sprite_sheet_(std::move(sprite_sheet)),
         preferences_file_(preferences_file), preferences_(std::move(preferences)),
-        launch_language_(preferences_.language) {
-    reset_board();
-  }
+        launch_language_(preferences_.language) {}
 
   bool on_renderer_ready(RenderAssets& assets, std::string& error) override {
     const ImagePixels pixels{
@@ -261,7 +256,7 @@ class Snake final : public Game {
         ui_tree_dirty_ = true;
       } else if (screen_ == Screen::paused || screen_ == Screen::options) {
         screen_ = screen_ == Screen::options ? return_screen_ : Screen::playing;
-        movement_accumulator_ = 0.0;
+        board_.discard_partial_move();
         ui_tree_dirty_ = true;
       }
       return true;
@@ -275,7 +270,7 @@ class Snake final : public Game {
         screen_ == Screen::options)
       return false;
 
-    Cell requested = next_direction_;
+    Cell requested;
     if (preferences_.controls == "arrows") {
       switch (event.code) {
         case KEY_UP: requested = {0, -1}; break;
@@ -293,51 +288,18 @@ class Snake final : public Game {
         default: return false;
       }
     }
-    if (requested.x == -next_direction_.x &&
-        requested.y == -next_direction_.y)
-      return false;
-    next_direction_ = requested;
+    board_.turn(requested);
     return false;
   }
 
   bool update(double fixed_seconds) override {
     if (screen_ != Screen::playing) return false;
-    const auto previous_second = static_cast<uint64_t>(elapsed_seconds_);
-    elapsed_seconds_ += fixed_seconds;
-    const bool time_changed =
-        static_cast<uint64_t>(elapsed_seconds_) != previous_second;
-    movement_accumulator_ += fixed_seconds;
-    if (movement_accumulator_ < move_interval_) return time_changed;
-    movement_accumulator_ -= move_interval_;
-    direction_ = next_direction_;
-
-    const Cell head{snake_.front().x + direction_.x,
-                    snake_.front().y + direction_.y};
-    const bool eating = head == food_;
-    if (head.x < 0 || head.x >= board_size_ || head.y < 0 ||
-        head.y >= board_size_) {
-      over_ = true;
+    const bool changed = board_.advance(fixed_seconds);
+    if (board_.finished()) {
       screen_ = Screen::game_over;
       ui_tree_dirty_ = true;
-      return true;
     }
-
-    const auto collision_end = snake_.end() - (eating ? 0 : 1);
-    if (std::find(snake_.begin(), collision_end, head) != collision_end) {
-      over_ = true;
-      screen_ = Screen::game_over;
-      ui_tree_dirty_ = true;
-      return true;
-    }
-
-    snake_.insert(snake_.begin(), head);
-    if (eating) {
-      ++score_;
-      place_food();
-    } else {
-      snake_.pop_back();
-    }
-    return true;
+    return changed;
   }
 
   void render(Canvas& canvas) const override {
@@ -353,27 +315,30 @@ class Snake final : public Game {
     const float available_height =
         std::max(0.0F, static_cast<float>(canvas.height()) - top - margin);
     const float cell_size = std::floor(std::min(
-        available_width / board_size_, available_height / board_size_));
+        available_width / Board::size, available_height / Board::size));
     if (cell_size < 2.0F) return;
 
-    const float board_width = cell_size * board_size_;
+    const float board_width = cell_size * Board::size;
     const float left = (static_cast<float>(canvas.width()) - board_width) * 0.5F;
     const float actual_top = top + (available_height - board_width) * 0.5F;
     canvas.fill_rect({left - 3.0F, actual_top - 3.0F,
                       board_width + 6.0F, board_width + 6.0F},
-                     over_ ? over_color : board_color);
+                     board_.finished() ? over_color : board_color);
 
-    for (int y = 0; y < board_size_; ++y) {
-      for (int x = 0; x < board_size_; ++x) {
+    for (int y = 0; y < Board::size; ++y) {
+      for (int x = 0; x < Board::size; ++x) {
         if ((x + y) % 2 == 0)
           canvas.fill_rect(cell_rect({x, y}, left, actual_top, cell_size),
                            grid_color);
       }
     }
-    canvas.draw_image(sprite_sheet_id_,
-                      sprite_bounds(food_, left, actual_top, cell_size, 1.3F),
-                      sprite_uv(0, 3));
-    for (size_t index = snake_.size(); index-- > 0;) {
+    if (board_.has_food())
+      canvas.draw_image(
+          sprite_sheet_id_,
+          sprite_bounds(board_.food(), left, actual_top, cell_size, 1.3F),
+          sprite_uv(0, 3));
+    const auto& snake = board_.cells();
+    for (size_t index = snake.size(); index-- > 0;) {
       ImageId sprite = sprite_sheet_id_;
       Rect uv{};
       int column = 0;
@@ -385,19 +350,19 @@ class Snake final : public Game {
       uint32_t pivot_width = 0;
       uint32_t pivot_height = 0;
       if (index == 0) {
-        column = head_sprite_column(direction_);
+        column = head_sprite_column(board_.direction());
         row = 0;
         scale = 1.4F;
-      } else if (index + 1 == snake_.size()) {
+      } else if (index + 1 == snake.size()) {
         const Direction tail_direction = direction_between(
-            snake_[index - 1], snake_[index]);
+            snake[index - 1], snake[index]);
         column = 1 + tail_direction;
         row = 2;
       } else {
         const Direction toward_head =
-            direction_between(snake_[index], snake_[index - 1]);
+            direction_between(snake[index], snake[index - 1]);
         const Direction toward_tail =
-            direction_between(snake_[index], snake_[index + 1]);
+            direction_between(snake[index], snake[index + 1]);
         if ((toward_head == kUp && toward_tail == kDown) ||
             (toward_head == kDown && toward_tail == kUp)) {
           column = 0;
@@ -419,10 +384,10 @@ class Snake final : public Game {
       }
       if (sprite == sprite_sheet_id_) uv = sprite_uv(column, row);
       const Rect bounds = corner_sprite
-          ? pivot_sprite_bounds(snake_[index], left, actual_top, cell_size,
+          ? pivot_sprite_bounds(snake[index], left, actual_top, cell_size,
                                 scale, pivot_x, pivot_y, pivot_width,
                                 pivot_height)
-          : sprite_bounds(snake_[index], left, actual_top, cell_size, scale);
+          : sprite_bounds(snake[index], left, actual_top, cell_size, scale);
       canvas.draw_image(sprite, bounds, uv);
     }
 
@@ -431,9 +396,6 @@ class Snake final : public Game {
   }
 
  private:
-  static constexpr int board_size_ = 20;
-  static constexpr double move_interval_ = 0.14;
-
   static uint32_t text_length(const char* text) {
     return text == nullptr
                ? 0
@@ -566,7 +528,7 @@ class Snake final : public Game {
         break;
       case Action::resume:
         screen_ = Screen::playing;
-        movement_accumulator_ = 0.0;
+        board_.discard_partial_move();
         ui_tree_dirty_ = true;
         break;
       case Action::options:
@@ -576,7 +538,7 @@ class Snake final : public Game {
         break;
       case Action::back:
         screen_ = return_screen_;
-        movement_accumulator_ = 0.0;
+        board_.discard_partial_move();
         ui_tree_dirty_ = true;
         break;
       case Action::exit:
@@ -719,7 +681,7 @@ class Snake final : public Game {
       }
       case Screen::game_over: {
         const std::string result =
-            std::string(_("Final score: ")) + std::to_string(score_);
+            std::string(_("Final score: ")) + std::to_string(board_.score());
         if (add_label(content, result.c_str(),
                       PLAINROOT_UI_LABEL_BODY_MEDIUM, error) == nullptr ||
             add_action_button(content, _("Play again"), Action::restart,
@@ -800,10 +762,10 @@ class Snake final : public Game {
                       sprite_uv(0, 3));
 
     float digit_x = left + icon_size + cell_size * 0.18F;
-    const std::string value = std::to_string(score_);
+    const std::string value = std::to_string(board_.score());
     draw_bitmap_text(canvas, value, digit_x, row_y, pixel, color);
 
-    const uint64_t total_seconds = static_cast<uint64_t>(elapsed_seconds_);
+    const uint64_t total_seconds = board_.elapsed_seconds();
     const uint64_t minutes = total_seconds / 60;
     const uint64_t seconds = total_seconds % 60;
     std::string time = std::to_string(minutes) + ":";
@@ -876,31 +838,13 @@ class Snake final : public Game {
     return 3;
   }
 
-  void reset_board() {
-    snake_ = {{8, 10}, {7, 10}, {6, 10}, {5, 10}};
-    direction_ = {1, 0};
-    next_direction_ = direction_;
-    movement_accumulator_ = 0.0;
-    elapsed_seconds_ = 0.0;
-    score_ = 0;
-    over_ = false;
-    place_food();
-  }
-
   void restart() {
-    reset_board();
+    board_.reset();
     screen_ = Screen::playing;
     ui_tree_dirty_ = true;
   }
 
-  void place_food() {
-    std::uniform_int_distribution<int> cell(0, board_size_ - 1);
-    do {
-      food_ = {cell(random_), cell(random_)};
-    } while (std::find(snake_.begin(), snake_.end(), food_) != snake_.end());
-  }
-
-  std::vector<Cell> snake_;
+  Board board_;
   plainroot::image::Image sprite_sheet_;
   ImageId sprite_sheet_id_ = 0;
   std::array<ImageId, 4> corner_sprites_{};
@@ -908,14 +852,6 @@ class Snake final : public Game {
   std::array<float, 4> corner_pivot_y_{};
   std::array<uint32_t, 4> corner_width_{};
   std::array<uint32_t, 4> corner_height_{};
-  Cell food_{};
-  Cell direction_{1, 0};
-  Cell next_direction_{1, 0};
-  std::mt19937 random_;
-  double movement_accumulator_ = 0.0;
-  double elapsed_seconds_ = 0.0;
-  int score_ = 0;
-  bool over_ = false;
   plainroot_ui_context* ui_context_ = nullptr;
   plainroot_ui_widget* controls_group_ = nullptr;
   plainroot_ui_widget* language_dropdown_ = nullptr;
