@@ -4,8 +4,9 @@ Plainroot Snake is a game in the `plainroot-games` workspace. Godot owns the
 window, input, menus, and drawing. The Snake GDExtension owns the C++ board
 simulation, including movement, pickup placement, collision, score, and time.
 The Godot board uses the v6 circuit sprite atlases from the Plainroot art
-pack. The game chooses the light or dark artwork at launch using the
-system theme when available.
+pack. The menus and board follow the theme selected in Plainroot Appearance
+and update while the game runs. When Settingsd has no theme selection, Snake
+uses the desktop's light or dark preference and a built-in Plainroot palette.
 
 From the Games workspace, run `just run-snake` to play, `just test` to run
 the headless scene test, or `just stage` to create the Linux export.

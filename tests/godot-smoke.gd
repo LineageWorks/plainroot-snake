@@ -87,6 +87,26 @@ func run() -> void:
 	if not require(game.screen == game.Screen.OPTIONS, "Options opens from Pause"):
 		return
 
+	var chooser: OptionButton = game.movement_choice
+	var popup := chooser.get_popup()
+	var focus := root.gui_get_focus_owner()
+	for dark in [true, false]:
+		var tokens: Dictionary = game.theme_source.get_tokens(dark)
+		game._apply_theme(tokens)
+		await process_frame
+		var panel := popup.get_theme_stylebox("panel") as StyleBoxFlat
+		if not require(panel != null and panel.bg_color == tokens.surface_container_high, "dropdown follows the theme"):
+			return
+		if not require(chooser.get_theme_color("font_color") == tokens.on_surface, "dropdown text follows the theme"):
+			return
+		var mirrored := chooser.get_theme_stylebox("normal_mirrored") as StyleBoxFlat
+		if not require(mirrored != null and mirrored.bg_color == tokens.surface_container_high, "RTL dropdown follows the theme"):
+			return
+		if not require(game.get_node("Board").palette_dir.ends_with("/dark" if dark else "/light"), "board follows the theme"):
+			return
+		if not require(game.movement_choice == chooser and root.gui_get_focus_owner() == focus, "theme keeps the same focused control"):
+			return
+
 	game.movement_choice.item_selected.emit(game.KEY_SCHEMES.size() - 1)
 	for index in range(1, game.LANGUAGES.size()):
 		game.language_choice.item_selected.emit(index)

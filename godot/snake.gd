@@ -9,11 +9,13 @@ const KEY_SCHEMES := [
 	[KEY_W, KEY_D, KEY_S, KEY_A],
 ]
 const DIRECTIONS := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
-const BUTTON_TEXT_ROLES := ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]
+const MenuTheme := preload("res://menu_theme.gd")
 
 var simulation := SnakeSimulation.new()
 var preferences := PlainrootGamePreferences.new()
+var theme_source := PlainrootTheme.new()
 var tokens: Dictionary
+var portal_dark := true
 var screen := Screen.TITLE
 var options_origin := Screen.TITLE
 var controls := "arrows"
@@ -21,6 +23,7 @@ var language := "system"
 var system_locale := ""
 var layer: Control
 var card: PanelContainer
+var inset: MarginContainer
 var rows: VBoxContainer
 var save_status: Label
 var movement_choice: OptionButton
@@ -33,16 +36,42 @@ func _ready() -> void:
 	language = stored.language if stored.language in LANGUAGES else "system"
 	_apply_language()
 	$Board.simulation = simulation
-	_apply_palette(not DisplayServer.is_dark_mode_supported() or DisplayServer.is_dark_mode())
+	theme_source.follow_system_theme()
+	portal_dark = _portal_prefers_dark()
+	_apply_theme(theme_source.get_system_tokens(portal_dark))
+	var theme_poll := Timer.new()
+	theme_poll.wait_time = 0.25
+	theme_poll.timeout.connect(_check_system_theme)
+	add_child(theme_poll)
+	theme_poll.start()
 	resized.connect(_resize_menu)
 	_show(Screen.TITLE)
 
-func _apply_palette(dark: bool) -> void:
-	tokens = PlainrootTheme.new().get_tokens(dark)
+func _portal_prefers_dark() -> bool:
+	return not DisplayServer.is_dark_mode_supported() or DisplayServer.is_dark_mode()
+
+func _check_system_theme() -> void:
+	var current_portal_dark := _portal_prefers_dark()
+	if theme_source.dispatch_system_theme() or current_portal_dark != portal_dark:
+		portal_dark = current_portal_dark
+		_apply_theme(theme_source.get_system_tokens(portal_dark))
+
+func _apply_theme(next_tokens: Dictionary) -> void:
+	tokens = next_tokens
+	var next_theme := MenuTheme.new()
+	next_theme.apply(tokens)
+	theme = next_theme
 	RenderingServer.set_default_clear_color(tokens.surface)
-	$Board.set_palette(dark, tokens.on_surface, tokens.error)
+	$Board.set_palette(tokens.dark, tokens.on_surface, tokens.error)
 	if DisplayServer.has_feature(DisplayServer.FEATURE_ICON):
 		DisplayServer.window_set_icon($Board.get_icon("app").get_image())
+	if rows != null:
+		_apply_menu_spacing()
+		for control in rows.get_children():
+			if control is OptionButton:
+				control.get_popup().theme = next_theme
+			if control is Button and control.has_meta("art_icon"):
+				_set_button_icon(control)
 
 func _physics_process(delta: float) -> void:
 	if screen != Screen.PLAYING:
@@ -94,6 +123,8 @@ func _show(next: Screen) -> void:
 		layer.queue_free()
 		layer = null
 		card = null
+		inset = null
+		rows = null
 	if screen == Screen.PLAYING:
 		return
 	if screen == Screen.PAUSED and _try_pause_probe():
@@ -156,35 +187,26 @@ func _make_menu() -> void:
 	add_child(layer)
 	layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	card = PanelContainer.new()
-	card.add_theme_stylebox_override("panel", _surface(tokens.surface_container, 24, 0))
 	layer.add_child(card)
 	_resize_menu()
-	var inset := MarginContainer.new()
-	for edge in ["left", "top", "right", "bottom"]:
-		inset.add_theme_constant_override("margin_" + edge, roundi(tokens.space_6))
+	inset = MarginContainer.new()
 	card.add_child(inset)
 	rows = VBoxContainer.new()
-	rows.add_theme_constant_override("separation", roundi(tokens.space_3))
 	inset.add_child(rows)
+	_apply_menu_spacing()
+
+func _apply_menu_spacing() -> void:
+	for edge in ["left", "top", "right", "bottom"]:
+		inset.add_theme_constant_override("margin_" + edge, roundi(tokens.space_6))
+	rows.add_theme_constant_override("separation", roundi(tokens.space_3))
 
 func _resize_menu() -> void:
 	if card != null:
 		card.custom_minimum_size.x = clampf(size.x - 48.0, 0.0, 340.0)
 
-func _surface(color: Color, radius: int, border: int) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = color
-	style.set_corner_radius_all(radius)
-	style.set_border_width_all(border)
-	style.border_color = tokens.primary
-	style.content_margin_left = 14
-	style.content_margin_right = 14
-	return style
-
 func _label(text: String, font_size: int = 16) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_color_override("font_color", tokens.on_surface)
 	label.add_theme_font_size_override("font_size", font_size)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rows.add_child(label)
@@ -195,23 +217,18 @@ func _button(text: String, callback: Callable, primary: bool = false, icon: Stri
 	button.text = text
 	button.custom_minimum_size.y = 44
 	button.pressed.connect(callback)
-	button.add_theme_stylebox_override("focus", _surface(Color.TRANSPARENT, 22, 2))
-	if not icon.is_empty():
-		button.icon = $Board.get_icon(icon, primary)
-		button.add_theme_constant_override("icon_max_width", 20)
-	for role in BUTTON_TEXT_ROLES:
-		button.add_theme_color_override(role, tokens.on_primary if primary else tokens.on_surface)
 	if primary:
-		button.add_theme_stylebox_override("normal", _surface(tokens.primary, 22, 0))
-		button.add_theme_stylebox_override("hover", _surface(tokens.primary.lerp(tokens.on_primary, 0.08), 22, 0))
-		button.add_theme_stylebox_override("pressed", _surface(tokens.primary.lerp(tokens.on_primary, 0.14), 22, 0))
-	else:
-		button.add_theme_stylebox_override("normal", _surface(Color.TRANSPARENT, 22, 0))
-		button.add_theme_stylebox_override("hover", _surface(tokens.surface_container_high, 22, 0))
-		button.add_theme_stylebox_override("pressed", _surface(tokens.surface_container_high.lerp(tokens.on_surface, 0.12), 22, 0))
+		button.theme_type_variation = MenuTheme.FILLED_BUTTON
+	if not icon.is_empty():
+		button.set_meta("art_icon", icon)
+		_set_button_icon(button)
 	rows.add_child(button)
 	if primary:
 		button.grab_focus()
+
+func _set_button_icon(button: Button) -> void:
+	button.icon = $Board.get_icon(button.get_meta("art_icon"),
+		button.theme_type_variation == MenuTheme.FILLED_BUTTON)
 
 func _choice(label: String, values: Array[String]) -> OptionButton:
 	_label(label)
@@ -220,6 +237,7 @@ func _choice(label: String, values: Array[String]) -> OptionButton:
 	choice.fit_to_longest_item = false
 	choice.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	choice.custom_minimum_size.y = 44
+	choice.get_popup().theme = theme
 	for value in values:
 		choice.add_item(value)
 	rows.add_child(choice)
