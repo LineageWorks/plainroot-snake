@@ -1,5 +1,4 @@
 #include "snake_model.hpp"
-#include "snake_scores.hpp"
 
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/core/class_db.hpp>
@@ -94,10 +93,7 @@ class SnakeSimulation final : public RefCounted {
 };
 
 void initialize(ModuleInitializationLevel level) {
-  if (level == MODULE_INITIALIZATION_LEVEL_SCENE) {
-    GDREGISTER_CLASS(SnakeSimulation);
-    GDREGISTER_CLASS(SnakeScoreTable);
-  }
+  if (level == MODULE_INITIALIZATION_LEVEL_SCENE) GDREGISTER_CLASS(SnakeSimulation);
 }
 
 void terminate(ModuleInitializationLevel) {}

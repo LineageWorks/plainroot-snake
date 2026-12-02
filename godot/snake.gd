@@ -10,12 +10,12 @@ const KEY_SCHEMES := [
 ]
 const DIRECTIONS := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const MenuTheme := preload("res://menu_theme.gd")
-const ScoreRows := preload("res://score_rows.gd")
+const ScoreRows := preload("res://plainroot_score_rows.gd")
 
 var simulation := SnakeSimulation.new()
 var preferences := PlainrootGamePreferences.new()
 var theme_source := PlainrootTheme.new()
-var score_table := SnakeScoreTable.new()
+var score_table := PlainrootScoreTable.new()
 var tokens: Dictionary
 var portal_dark := true
 var screen := Screen.TITLE
@@ -207,12 +207,12 @@ func _make_score_prompt() -> void:
 func _save_score() -> void:
 	if screen != Screen.GAME_OVER or name_input.text.strip_edges().is_empty():
 		return
-	match score_table.submit(name_input.text, simulation.get_score(), round_id):
-		SnakeScoreTable.SAVED:
+	match score_table.submit(GAME_ID, name_input.text, simulation.get_score(), round_id):
+		PlainrootScoreTable.SAVED:
 			_open_scores(true)
-		SnakeScoreTable.BELOW_CUTOFF:
+		PlainrootScoreTable.BELOW_CUTOFF:
 			_open_scores(true, tr("This score did not make the top 10."))
-		SnakeScoreTable.INVALID_NAME:
+		PlainrootScoreTable.INVALID_NAME:
 			_set_score_feedback(tr("Enter a valid player name."))
 			name_input.grab_focus()
 		_:
@@ -232,7 +232,7 @@ func _make_score_table() -> void:
 	_label(tr("High scores"), 28)
 	if not scores_notice.is_empty():
 		_label(scores_notice)
-	var entries: Variant = score_table.read()
+	var entries: Variant = score_table.read(GAME_ID)
 	if entries == null:
 		_label(tr("Unable to load scores."))
 	elif entries.is_empty():

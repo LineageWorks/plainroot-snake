@@ -51,18 +51,10 @@ if(common_weight EQUAL 0 OR rare_weight EQUAL 0)
 endif()
 configure_file(pickup_catalog.hpp.in pickup_catalog.hpp @ONLY)
 
-find_package(PkgConfig REQUIRED)
-pkg_check_modules(SNAKE_CORE REQUIRED plainroot-core)
-
-add_library(plainroot_snake_godot SHARED snake_extension.cpp snake_scores.cpp ../../src/snake_model.cpp)
+add_library(plainroot_snake_godot SHARED snake_extension.cpp ../../src/snake_model.cpp)
 target_include_directories(plainroot_snake_godot PRIVATE ../../src "${CMAKE_CURRENT_BINARY_DIR}")
-foreach(include_dir IN LISTS SNAKE_CORE_INCLUDE_DIRS)
-    if(IS_DIRECTORY "${include_dir}")
-        target_include_directories(plainroot_snake_godot SYSTEM PRIVATE "${include_dir}")
-    endif()
-endforeach()
 target_compile_features(plainroot_snake_godot PRIVATE cxx_std_23)
-target_link_libraries(plainroot_snake_godot PRIVATE godot::cpp ${SNAKE_CORE_LINK_LIBRARIES})
+target_link_libraries(plainroot_snake_godot PRIVATE godot::cpp)
 set_target_properties(plainroot_snake_godot PROPERTIES
     CXX_VISIBILITY_PRESET hidden
     VISIBILITY_INLINES_HIDDEN ON

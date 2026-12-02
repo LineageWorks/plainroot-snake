@@ -308,7 +308,7 @@ func run() -> void:
 	send_key(KEY_ENTER)
 	if not require(game.screen == game.Screen.HIGH_SCORES, "Enter saves and opens high scores"):
 		return
-	var stored: Variant = SnakeScoreTable.new().read()
+	var stored: Variant = PlainrootScoreTable.new().read("snake")
 	if not require(stored is Array and stored.size() == 1 and stored[0].name == "أمل Levi" and stored[0].score == finished_score, "score and Unicode name persisted"):
 		return
 	game.rows.get_child(game.rows.get_child_count() - 2).pressed.emit()
@@ -324,20 +324,20 @@ func run() -> void:
 	quit()
 
 func check_high_scores() -> bool:
-	var table := SnakeScoreTable.new()
-	if not require(table.submit("Bad\tName", 99999, "%032x" % 99) == SnakeScoreTable.INVALID_NAME, "name rejects embedded tabs"):
+	var table := PlainrootScoreTable.new()
+	if not require(table.submit("snake", "Bad\tName", 99999, "%032x" % 99) == PlainrootScoreTable.INVALID_NAME, "name rejects embedded tabs"):
 		return false
 	for index in range(13):
-		var result := table.submit("Player %d" % index, 10000 + index, "%032x" % (index + 1))
-		if not require(result == SnakeScoreTable.SAVED, "save ranked score"):
+		var result := table.submit("snake", "Player %d" % index, 10000 + index, "%032x" % (index + 1))
+		if not require(result == PlainrootScoreTable.SAVED, "save ranked score"):
 			return false
-	if not require(table.submit("Duplicate", 10012, "%032x" % 13) == SnakeScoreTable.SAVED, "retries accept the round id"):
+	if not require(table.submit("snake", "Duplicate", 10012, "%032x" % 13) == PlainrootScoreTable.SAVED, "retries accept the round id"):
 		return false
-	if not require(table.submit("Later tie", 10012, "%032x" % 20) == SnakeScoreTable.SAVED, "save tied score"):
+	if not require(table.submit("snake", "Later tie", 10012, "%032x" % 20) == PlainrootScoreTable.SAVED, "save tied score"):
 		return false
-	if not require(table.submit("Below cutoff", 0, "%032x" % 21) == SnakeScoreTable.BELOW_CUTOFF, "below cutoff keeps the table"):
+	if not require(table.submit("snake", "Below cutoff", 0, "%032x" % 21) == PlainrootScoreTable.BELOW_CUTOFF, "below cutoff keeps the table"):
 		return false
-	var ranked: Variant = SnakeScoreTable.new().read()
+	var ranked: Variant = PlainrootScoreTable.new().read("snake")
 	if not require(ranked is Array and ranked.size() == 10, "only ten scores persist"):
 		return false
 	if not require(ranked[0].name == "Player 12" and ranked[1].name == "Later tie", "ties retain earlier entries and retries do not duplicate"):
