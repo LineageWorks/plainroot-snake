@@ -1,5 +1,5 @@
 /.godot/
-/assets/
+/assets/**/*.import
 /bin/
 /locale/
 /plainroot.gdextension

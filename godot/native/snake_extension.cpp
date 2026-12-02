@@ -30,6 +30,11 @@ class SnakeSimulation final : public RefCounted {
     const auto cell = board_.food();
     return {cell.x, cell.y};
   }
+  String get_pickup_frame() const { return board_.pickup().frame.data(); }
+  String get_last_collected_frame() const {
+    const auto* pickup = board_.last_collected();
+    return pickup ? String(pickup->frame.data()) : String();
+  }
   Vector2i get_direction() const {
     const auto direction = board_.direction();
     return {direction.x, direction.y};
@@ -50,6 +55,8 @@ class SnakeSimulation final : public RefCounted {
     ClassDB::bind_method(D_METHOD("discard_partial_move"), &SnakeSimulation::discard_partial_move);
     ClassDB::bind_method(D_METHOD("get_cells"), &SnakeSimulation::get_cells);
     ClassDB::bind_method(D_METHOD("get_food"), &SnakeSimulation::get_food);
+    ClassDB::bind_method(D_METHOD("get_pickup_frame"), &SnakeSimulation::get_pickup_frame);
+    ClassDB::bind_method(D_METHOD("get_last_collected_frame"), &SnakeSimulation::get_last_collected_frame);
     ClassDB::bind_method(D_METHOD("get_direction"), &SnakeSimulation::get_direction);
     ClassDB::bind_method(D_METHOD("get_board_size"), &SnakeSimulation::get_board_size);
     ClassDB::bind_method(D_METHOD("get_score"), &SnakeSimulation::get_score);

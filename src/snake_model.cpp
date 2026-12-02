@@ -1,5 +1,7 @@
 #include "snake_model.hpp"
 
+#include "pickup_catalog.hpp"
+
 #include <algorithm>
 #include <cmath>
 
@@ -14,6 +16,8 @@ void Board::reset() {
   accumulator_ = 0.0;
   elapsed_ = 0.0;
   score_ = 0;
+  growth_remaining_ = 0;
+  last_collected_ = nullptr;
   finished_ = false;
   place_food();
 }
@@ -40,7 +44,8 @@ bool Board::advance(double seconds) {
     const Cell head{cells_.front().x + direction_.x,
                     cells_.front().y + direction_.y};
     const bool eating = head == food_;
-    const auto collision_end = cells_.end() - (eating ? 0 : 1);
+    const bool growing = eating || growth_remaining_ > 0;
+    const auto collision_end = cells_.end() - (growing ? 0 : 1);
     if (head.x < 0 || head.x >= size || head.y < 0 || head.y >= size ||
         std::find(cells_.begin(), collision_end, head) != collision_end) {
       finished_ = true;
@@ -49,15 +54,18 @@ bool Board::advance(double seconds) {
 
     cells_.insert(cells_.begin(), head);
     if (eating) {
-      ++score_;
-      if (has_food()) {
-        place_food();
-      } else {
-        finished_ = true;
-      }
-    } else {
-      cells_.pop_back();
+      last_collected_ = pickup_;
+      score_ += pickup_->score;
+      growth_remaining_ += pickup_->growth;
     }
+    if (growing)
+      --growth_remaining_;
+    else
+      cells_.pop_back();
+    if (!has_food())
+      finished_ = true;
+    else if (eating)
+      place_food();
     changed = true;
   }
   return changed;
@@ -68,6 +76,16 @@ void Board::place_food() {
   do {
     food_ = {cell(random_), cell(random_)};
   } while (std::find(cells_.begin(), cells_.end(), food_) != cells_.end());
+
+  std::uniform_int_distribution<int> weight(0, pickup_total_weight - 1);
+  int roll = weight(random_);
+  for (const auto& pickup : pickups) {
+    if (roll < pickup.spawn_weight) {
+      pickup_ = &pickup;
+      return;
+    }
+    roll -= pickup.spawn_weight;
+  }
 }
 
 }  // namespace plainroot::snake

@@ -1,0 +1,86 @@
+{
+  "totalSpawnWeight": 1000,
+  "pickups": [
+    {
+      "id": "resistor",
+      "name": "Resistor",
+      "rarity": "standard",
+      "growth": 1,
+      "score": 1,
+      "spawnWeight": 250,
+      "frame": "resistor"
+    },
+    {
+      "id": "capacitor",
+      "name": "Capacitor",
+      "rarity": "standard",
+      "growth": 1,
+      "score": 2,
+      "spawnWeight": 220,
+      "frame": "capacitor"
+    },
+    {
+      "id": "diode",
+      "name": "Diode",
+      "rarity": "standard",
+      "growth": 1,
+      "score": 4,
+      "spawnWeight": 180,
+      "frame": "diode"
+    },
+    {
+      "id": "led",
+      "name": "LED",
+      "rarity": "standard",
+      "growth": 1,
+      "score": 5,
+      "spawnWeight": 140,
+      "frame": "led"
+    },
+    {
+      "id": "crystal",
+      "name": "Quartz crystal",
+      "rarity": "standard",
+      "growth": 1,
+      "score": 7,
+      "spawnWeight": 90,
+      "frame": "crystal"
+    },
+    {
+      "id": "chip",
+      "name": "Chip",
+      "rarity": "standard",
+      "growth": 1,
+      "score": 10,
+      "spawnWeight": 70,
+      "frame": "chip"
+    },
+    {
+      "id": "cpu",
+      "name": "CPU",
+      "rarity": "rare",
+      "growth": 1,
+      "score": 25,
+      "spawnWeight": 30,
+      "frame": "cpu"
+    },
+    {
+      "id": "gpu",
+      "name": "GPU",
+      "rarity": "very rare",
+      "growth": 2,
+      "score": 60,
+      "spawnWeight": 15,
+      "frame": "gpu"
+    },
+    {
+      "id": "motherboard",
+      "name": "Motherboard",
+      "rarity": "ultra rare",
+      "growth": 3,
+      "score": 100,
+      "spawnWeight": 5,
+      "frame": "motherboard"
+    }
+  ]
+}

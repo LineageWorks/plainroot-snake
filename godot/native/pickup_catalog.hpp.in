@@ -1,0 +1,13 @@
+#pragma once
+
+#include "snake_model.hpp"
+
+#include <array>
+
+namespace plainroot::snake {
+
+inline constexpr std::array<Pickup, @pickup_count@> pickups{{
+@pickup_rows@}};
+inline constexpr int pickup_total_weight = @pickup_total_weight@;
+
+}  // namespace plainroot::snake

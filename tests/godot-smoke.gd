@@ -19,7 +19,48 @@ func send_key(key: Key) -> void:
 	event.pressed = false
 	root.push_input(event)
 
+func check_pickups() -> bool:
+	# Expected growth and score from the v6 circuit art preview.
+	var expected := {
+		"resistor": Vector2i(1, 1), "capacitor": Vector2i(1, 2), "diode": Vector2i(1, 4),
+		"led": Vector2i(1, 5), "crystal": Vector2i(1, 7), "chip": Vector2i(1, 10),
+		"cpu": Vector2i(1, 25), "gpu": Vector2i(2, 60), "motherboard": Vector2i(3, 100),
+	}
+	var simulation := SnakeSimulation.new()
+	for attempt in range(100_000):
+		simulation.reset()
+		var frame := simulation.get_pickup_frame()
+		if not expected.has(frame):
+			continue
+		var start := Vector2i(simulation.get_cells()[0])
+		var pickup := simulation.get_food()
+		if pickup.y != start.y or pickup.x <= start.x or pickup.x > simulation.get_board_size() - 4:
+			continue
+		var reward: Vector2i = expected[frame]
+		var start_size := simulation.get_cells().size()
+		for step in range(pickup.x - start.x):
+			simulation.advance(0.14)
+		if not require(simulation.get_score() == reward.y, frame + " score"):
+			return false
+		if not require(simulation.get_last_collected_frame() == frame, frame + " collection art"):
+			return false
+		for growth in range(1, reward.x + 1):
+			if not require(simulation.get_cells().size() == start_size + growth, frame + " growth"):
+				return false
+			var head := Vector2i(simulation.get_cells()[0])
+			if head + simulation.get_direction() == simulation.get_food():
+				simulation.turn(Vector2i.UP if simulation.get_direction() == Vector2i.RIGHT else Vector2i.RIGHT)
+			simulation.advance(0.14)
+		if not require(simulation.get_cells().size() == start_size + reward.x, frame + " growth ends"):
+			return false
+		expected.erase(frame)
+		if expected.is_empty():
+			return true
+	return require(false, "missing collection coverage for " + str(expected.keys()))
+
 func run() -> void:
+	if not check_pickups():
+		return
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	game.set_physics_process(false)

@@ -1,0 +1,366 @@
+{
+  "image": "atlas.png",
+  "tileSize": 64,
+  "frames": {
+    "body-north-south": {
+      "x": 0,
+      "y": 0,
+      "w": 64,
+      "h": 64
+    },
+    "body-east-west": {
+      "x": 64,
+      "y": 0,
+      "w": 64,
+      "h": 64
+    },
+    "body-north-east": {
+      "x": 128,
+      "y": 0,
+      "w": 64,
+      "h": 64
+    },
+    "body-east-south": {
+      "x": 192,
+      "y": 0,
+      "w": 64,
+      "h": 64
+    },
+    "body-south-west": {
+      "x": 256,
+      "y": 0,
+      "w": 64,
+      "h": 64
+    },
+    "body-north-west": {
+      "x": 320,
+      "y": 0,
+      "w": 64,
+      "h": 64
+    },
+    "head-east": {
+      "x": 384,
+      "y": 0,
+      "w": 64,
+      "h": 64
+    },
+    "tail-connect-west": {
+      "x": 448,
+      "y": 0,
+      "w": 64,
+      "h": 64
+    },
+    "head-south": {
+      "x": 0,
+      "y": 64,
+      "w": 64,
+      "h": 64
+    },
+    "tail-connect-north": {
+      "x": 64,
+      "y": 64,
+      "w": 64,
+      "h": 64
+    },
+    "head-west": {
+      "x": 128,
+      "y": 64,
+      "w": 64,
+      "h": 64
+    },
+    "tail-connect-east": {
+      "x": 192,
+      "y": 64,
+      "w": 64,
+      "h": 64
+    },
+    "head-north": {
+      "x": 256,
+      "y": 64,
+      "w": 64,
+      "h": 64
+    },
+    "tail-connect-south": {
+      "x": 320,
+      "y": 64,
+      "w": 64,
+      "h": 64
+    },
+    "chip": {
+      "x": 384,
+      "y": 64,
+      "w": 64,
+      "h": 64
+    },
+    "resistor": {
+      "x": 448,
+      "y": 64,
+      "w": 64,
+      "h": 64
+    },
+    "capacitor": {
+      "x": 0,
+      "y": 128,
+      "w": 64,
+      "h": 64
+    },
+    "led": {
+      "x": 64,
+      "y": 128,
+      "w": 64,
+      "h": 64
+    },
+    "crystal": {
+      "x": 128,
+      "y": 128,
+      "w": 64,
+      "h": 64
+    },
+    "diode": {
+      "x": 192,
+      "y": 128,
+      "w": 64,
+      "h": 64
+    },
+    "head-east-tongue-peek": {
+      "x": 256,
+      "y": 128,
+      "w": 64,
+      "h": 64
+    },
+    "head-east-tongue-reach": {
+      "x": 320,
+      "y": 128,
+      "w": 64,
+      "h": 64
+    },
+    "head-east-tongue-flick": {
+      "x": 384,
+      "y": 128,
+      "w": 64,
+      "h": 64
+    },
+    "head-south-tongue-peek": {
+      "x": 448,
+      "y": 128,
+      "w": 64,
+      "h": 64
+    },
+    "head-south-tongue-reach": {
+      "x": 0,
+      "y": 192,
+      "w": 64,
+      "h": 64
+    },
+    "head-south-tongue-flick": {
+      "x": 64,
+      "y": 192,
+      "w": 64,
+      "h": 64
+    },
+    "head-west-tongue-peek": {
+      "x": 128,
+      "y": 192,
+      "w": 64,
+      "h": 64
+    },
+    "head-west-tongue-reach": {
+      "x": 192,
+      "y": 192,
+      "w": 64,
+      "h": 64
+    },
+    "head-west-tongue-flick": {
+      "x": 256,
+      "y": 192,
+      "w": 64,
+      "h": 64
+    },
+    "head-north-tongue-peek": {
+      "x": 320,
+      "y": 192,
+      "w": 64,
+      "h": 64
+    },
+    "head-north-tongue-reach": {
+      "x": 384,
+      "y": 192,
+      "w": 64,
+      "h": 64
+    },
+    "head-north-tongue-flick": {
+      "x": 448,
+      "y": 192,
+      "w": 64,
+      "h": 64
+    },
+    "head-east-tongue-retract": {
+      "x": 0,
+      "y": 256,
+      "w": 64,
+      "h": 64
+    },
+    "head-south-tongue-retract": {
+      "x": 64,
+      "y": 256,
+      "w": 64,
+      "h": 64
+    },
+    "head-west-tongue-retract": {
+      "x": 128,
+      "y": 256,
+      "w": 64,
+      "h": 64
+    },
+    "head-north-tongue-retract": {
+      "x": 192,
+      "y": 256,
+      "w": 64,
+      "h": 64
+    },
+    "cpu": {
+      "x": 256,
+      "y": 256,
+      "w": 64,
+      "h": 64
+    },
+    "gpu": {
+      "x": 320,
+      "y": 256,
+      "w": 64,
+      "h": 64
+    },
+    "motherboard": {
+      "x": 384,
+      "y": 256,
+      "w": 64,
+      "h": 64
+    }
+  },
+  "animations": {
+    "tongue-north": [
+      {
+        "frame": "head-north",
+        "durationMs": 380
+      },
+      {
+        "frame": "head-north-tongue-peek",
+        "durationMs": 65
+      },
+      {
+        "frame": "head-north-tongue-reach",
+        "durationMs": 90
+      },
+      {
+        "frame": "head-north-tongue-flick",
+        "durationMs": 110,
+        "pickupAnchor": {
+          "x": 32,
+          "y": 7
+        },
+        "event": "grab"
+      },
+      {
+        "frame": "head-north-tongue-retract",
+        "durationMs": 90,
+        "pickupAnchor": {
+          "x": 32,
+          "y": 10
+        }
+      }
+    ],
+    "tongue-east": [
+      {
+        "frame": "head-east",
+        "durationMs": 380
+      },
+      {
+        "frame": "head-east-tongue-peek",
+        "durationMs": 65
+      },
+      {
+        "frame": "head-east-tongue-reach",
+        "durationMs": 90
+      },
+      {
+        "frame": "head-east-tongue-flick",
+        "durationMs": 110,
+        "pickupAnchor": {
+          "x": 57,
+          "y": 32
+        },
+        "event": "grab"
+      },
+      {
+        "frame": "head-east-tongue-retract",
+        "durationMs": 90,
+        "pickupAnchor": {
+          "x": 54,
+          "y": 32
+        }
+      }
+    ],
+    "tongue-south": [
+      {
+        "frame": "head-south",
+        "durationMs": 380
+      },
+      {
+        "frame": "head-south-tongue-peek",
+        "durationMs": 65
+      },
+      {
+        "frame": "head-south-tongue-reach",
+        "durationMs": 90
+      },
+      {
+        "frame": "head-south-tongue-flick",
+        "durationMs": 110,
+        "pickupAnchor": {
+          "x": 32,
+          "y": 57
+        },
+        "event": "grab"
+      },
+      {
+        "frame": "head-south-tongue-retract",
+        "durationMs": 90,
+        "pickupAnchor": {
+          "x": 32,
+          "y": 54
+        }
+      }
+    ],
+    "tongue-west": [
+      {
+        "frame": "head-west",
+        "durationMs": 380
+      },
+      {
+        "frame": "head-west-tongue-peek",
+        "durationMs": 65
+      },
+      {
+        "frame": "head-west-tongue-reach",
+        "durationMs": 90
+      },
+      {
+        "frame": "head-west-tongue-flick",
+        "durationMs": 110,
+        "pickupAnchor": {
+          "x": 7,
+          "y": 32
+        },
+        "event": "grab"
+      },
+      {
+        "frame": "head-west-tongue-retract",
+        "durationMs": 90,
+        "pickupAnchor": {
+          "x": 10,
+          "y": 32
+        }
+      }
+    ]
+  }
+}

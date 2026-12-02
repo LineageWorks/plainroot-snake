@@ -2,8 +2,10 @@
 
 Plainroot Snake is a game in the `plainroot-games` workspace. Godot owns the
 window, input, menus, and drawing. The Snake GDExtension owns the C++ board
-simulation, including movement, food placement, collision, score, and time.
-The Godot board draws the bundled `assets/snake_sheet.png` sprite atlas.
+simulation, including movement, pickup placement, collision, score, and time.
+The Godot board uses the v6 circuit sprite atlases from the Plainroot art
+pack. The game chooses the light or dark artwork at launch using the
+system theme when available.
 
 From the Games workspace, run `just run-snake` to play, `just test` to run
 the headless scene test, or `just stage` to create the Linux export.
@@ -17,6 +19,9 @@ Set `PLAINROOT_LOCALE` to a supported language when launching from the
 workspace to override System default for that run. Snake saves preferences
 under `plainroot/games/snake/preferences.lua` in `XDG_CONFIG_HOME`.
 
-The apple counter shows the score and the timer shows elapsed play time.
+The trophy counter shows the score and the timer shows elapsed play time.
+Pickups follow the bundled [art pack manifest](godot/assets/pickups.json)
+for score, growth, and relative spawn weight. Each growth point adds one
+body segment. Extra segments appear on subsequent moves.
 After a collision, choose Play again or Main menu. All menus support
 pointer input and keyboard focus.

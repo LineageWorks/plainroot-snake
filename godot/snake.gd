@@ -9,10 +9,11 @@ const KEY_SCHEMES := [
 	[KEY_W, KEY_D, KEY_S, KEY_A],
 ]
 const DIRECTIONS := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
+const BUTTON_TEXT_ROLES := ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]
 
 var simulation := SnakeSimulation.new()
 var preferences := PlainrootGamePreferences.new()
-var tokens := PlainrootTheme.new().get_tokens(true)
+var tokens: Dictionary
 var screen := Screen.TITLE
 var options_origin := Screen.TITLE
 var controls := "arrows"
@@ -32,13 +33,25 @@ func _ready() -> void:
 	language = stored.language if stored.language in LANGUAGES else "system"
 	_apply_language()
 	$Board.simulation = simulation
+	_apply_palette(not DisplayServer.is_dark_mode_supported() or DisplayServer.is_dark_mode())
 	resized.connect(_resize_menu)
 	_show(Screen.TITLE)
+
+func _apply_palette(dark: bool) -> void:
+	tokens = PlainrootTheme.new().get_tokens(dark)
+	RenderingServer.set_default_clear_color(tokens.surface)
+	$Board.set_palette(dark, tokens.on_surface, tokens.error)
+	if DisplayServer.has_feature(DisplayServer.FEATURE_ICON):
+		DisplayServer.window_set_icon($Board.get_icon("app").get_image())
 
 func _physics_process(delta: float) -> void:
 	if screen != Screen.PLAYING:
 		return
+	$Board.advance_collection(delta)
+	var last_score := simulation.get_score()
 	if simulation.advance(delta):
+		if simulation.get_score() > last_score:
+			$Board.collect(simulation.get_last_collected_frame())
 		$Board.queue_redraw()
 	if simulation.is_finished():
 		_show(Screen.GAME_OVER)
@@ -62,6 +75,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func _start() -> void:
 	simulation.reset()
+	$Board.clear_collection()
 	_show(Screen.PLAYING)
 
 func _resume() -> void:
@@ -89,13 +103,13 @@ func _show(next: Screen) -> void:
 		Screen.TITLE:
 			_label(tr("Snake"), 28)
 			_label(tr("Ready for a round?"))
-			_button(tr("Start"), _start, true)
-			_button(tr("Options"), _options)
+			_button(tr("Start"), _start, true, "play")
+			_button(tr("Options"), _options, false, "settings")
 			_button(tr("Exit"), get_tree().quit)
 		Screen.PAUSED:
 			_label(tr("Paused"), 28)
-			_button(tr("Resume"), _resume, true)
-			_button(tr("Options"), _options)
+			_button(tr("Resume"), _resume, true, "play")
+			_button(tr("Options"), _options, false, "settings")
 			_button(tr("Exit"), get_tree().quit)
 		Screen.OPTIONS:
 			_label(tr("Options"), 28)
@@ -114,7 +128,7 @@ func _show(next: Screen) -> void:
 		Screen.GAME_OVER:
 			_label(tr("Game over"), 28)
 			_label(tr("Final score: %d") % simulation.get_score())
-			_button(tr("Play again"), _start, true)
+			_button(tr("Play again"), _start, true, "restart")
 			_button(tr("Main menu"), func() -> void: _show(Screen.TITLE))
 
 func _try_pause_probe() -> bool:
@@ -170,23 +184,27 @@ func _surface(color: Color, radius: int, border: int) -> StyleBoxFlat:
 func _label(text: String, font_size: int = 16) -> Label:
 	var label := Label.new()
 	label.text = text
+	label.add_theme_color_override("font_color", tokens.on_surface)
 	label.add_theme_font_size_override("font_size", font_size)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rows.add_child(label)
 	return label
 
-func _button(text: String, callback: Callable, primary: bool = false) -> void:
+func _button(text: String, callback: Callable, primary: bool = false, icon: String = "") -> void:
 	var button := Button.new()
 	button.text = text
 	button.custom_minimum_size.y = 44
 	button.pressed.connect(callback)
 	button.add_theme_stylebox_override("focus", _surface(Color.TRANSPARENT, 22, 2))
+	if not icon.is_empty():
+		button.icon = $Board.get_icon(icon, primary)
+		button.add_theme_constant_override("icon_max_width", 20)
+	for role in BUTTON_TEXT_ROLES:
+		button.add_theme_color_override(role, tokens.on_primary if primary else tokens.on_surface)
 	if primary:
 		button.add_theme_stylebox_override("normal", _surface(tokens.primary, 22, 0))
 		button.add_theme_stylebox_override("hover", _surface(tokens.primary.lerp(tokens.on_primary, 0.08), 22, 0))
 		button.add_theme_stylebox_override("pressed", _surface(tokens.primary.lerp(tokens.on_primary, 0.14), 22, 0))
-		for role in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-			button.add_theme_color_override(role, tokens.on_primary)
 	else:
 		button.add_theme_stylebox_override("normal", _surface(Color.TRANSPARENT, 22, 0))
 		button.add_theme_stylebox_override("hover", _surface(tokens.surface_container_high, 22, 0))
