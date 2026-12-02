@@ -35,6 +35,8 @@ class SnakeSimulation final : public RefCounted {
     const auto* pickup = board_.pickup();
     return pickup ? String(pickup->frame.data()) : String();
   }
+  double get_common_pickup_time_left() const { return board_.common_time_left(); }
+  double get_common_pickup_opacity() const { return board_.common_opacity(); }
   String get_rare_pickup_frame() const {
     const auto* pickup = board_.rare_pickup().kind;
     return pickup ? String(pickup->frame.data()) : String();
@@ -44,7 +46,8 @@ class SnakeSimulation final : public RefCounted {
     return {cell.x, cell.y};
   }
   double get_rare_pickup_time_left() const { return board_.rare_time_left(); }
-  bool is_rare_pickup_dimmed() const { return board_.rare_dimmed(); }
+  double get_rare_pickup_opacity() const { return board_.rare_opacity(); }
+  bool is_rare_pickup_dimmed() const { return board_.rare_opacity() < 1.0; }
   String get_last_collected_frame() const {
     const auto* pickup = board_.last_collected();
     return pickup ? String(pickup->frame.data()) : String();
@@ -70,9 +73,12 @@ class SnakeSimulation final : public RefCounted {
     ClassDB::bind_method(D_METHOD("get_cells"), &SnakeSimulation::get_cells);
     ClassDB::bind_method(D_METHOD("get_food"), &SnakeSimulation::get_food);
     ClassDB::bind_method(D_METHOD("get_pickup_frame"), &SnakeSimulation::get_pickup_frame);
+    ClassDB::bind_method(D_METHOD("get_common_pickup_time_left"), &SnakeSimulation::get_common_pickup_time_left);
+    ClassDB::bind_method(D_METHOD("get_common_pickup_opacity"), &SnakeSimulation::get_common_pickup_opacity);
     ClassDB::bind_method(D_METHOD("get_rare_pickup_frame"), &SnakeSimulation::get_rare_pickup_frame);
     ClassDB::bind_method(D_METHOD("get_rare_pickup_cell"), &SnakeSimulation::get_rare_pickup_cell);
     ClassDB::bind_method(D_METHOD("get_rare_pickup_time_left"), &SnakeSimulation::get_rare_pickup_time_left);
+    ClassDB::bind_method(D_METHOD("get_rare_pickup_opacity"), &SnakeSimulation::get_rare_pickup_opacity);
     ClassDB::bind_method(D_METHOD("is_rare_pickup_dimmed"), &SnakeSimulation::is_rare_pickup_dimmed);
     ClassDB::bind_method(D_METHOD("get_last_collected_frame"), &SnakeSimulation::get_last_collected_frame);
     ClassDB::bind_method(D_METHOD("get_direction"), &SnakeSimulation::get_direction);

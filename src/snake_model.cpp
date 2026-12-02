@@ -9,10 +9,20 @@
 namespace plainroot::snake {
 namespace {
 
+constexpr double common_lifetime = 15.0;
+constexpr double common_slow_flash_time = 5.0;
+constexpr double fast_flash_time = 3.0;
+constexpr double fast_flash_period = 0.75;
 constexpr double rare_lifetime = 10.0;
-constexpr double rare_flash_time = 3.0;
 constexpr double rare_min_delay = 8.0;
 constexpr double rare_max_delay = 15.0;
+
+double fast_flash_opacity(double remaining) {
+  if (remaining > 0.0 && remaining <= fast_flash_time &&
+      std::fmod(fast_flash_time - remaining, fast_flash_period) < fast_flash_period / 2.0)
+    return 0.25;
+  return 1.0;
+}
 
 const Pickup* choose_pickup(std::span<const Pickup> choices, int weight,
                              std::mt19937& random) {
@@ -55,23 +65,26 @@ bool Board::advance(double seconds) {
   if (finished_ || !std::isfinite(seconds) || seconds <= 0.0)
     return false;
   const auto previous_second = elapsed_seconds();
-  const bool previous_dimmed = rare_dimmed();
+  const double previous_common = common_opacity();
+  const double previous_rare = rare_opacity();
   const double end = elapsed_ + seconds;
   bool changed = false;
-  while (!finished_ && std::min(rare_deadline_, next_move_) <= end) {
-    // At a shared deadline, expire the pickup before testing the new head cell.
-    if (rare_deadline_ <= next_move_) {
-      elapsed_ = rare_deadline_;
-      update_rare();
-    } else {
-      elapsed_ = next_move_;
+  while (!finished_) {
+    const double next_event = std::min({common_deadline_, rare_deadline_, next_move_});
+    if (next_event > end) break;
+    elapsed_ = next_event;
+    // Expire pickups before testing the head cell if a move shares the deadline.
+    if (rare_deadline_ == next_event) update_rare();
+    if (common_deadline_ == next_event) place_common(common_.cell);
+    if (next_move_ == next_event) {
       next_move_ = elapsed_ + move_interval;
       move();
     }
     changed = true;
   }
   if (!finished_) elapsed_ = end;
-  return changed || elapsed_seconds() != previous_second || rare_dimmed() != previous_dimmed;
+  return changed || elapsed_seconds() != previous_second ||
+         common_opacity() != previous_common || rare_opacity() != previous_rare;
 }
 
 void Board::move() {
@@ -112,21 +125,25 @@ void Board::move() {
   if (ate_common) place_common();
 }
 
-Cell Board::free_cell(std::mt19937& random, const SpawnedPickup& blocked) const {
+Cell Board::free_cell(std::mt19937& random, const SpawnedPickup& blocked,
+                      std::optional<Cell> previous) const {
   std::uniform_int_distribution<int> cell(0, size - 1);
   Cell result;
   do {
     result = {cell(random), cell(random)};
-  } while ((blocked.kind && result == blocked.cell) ||
+  } while ((blocked.kind && result == blocked.cell) || previous == result ||
            std::find(cells_.begin(), cells_.end(), result) != cells_.end());
   return result;
 }
 
-void Board::place_common() {
+void Board::place_common(std::optional<Cell> expired) {
   if (rare_.kind && cells_.size() == size * size - 1)
     schedule_rare();
-  common_ = {free_cell(common_random_, rare_),
+  const auto available = size * size - cells_.size() - (rare_.kind ? 1 : 0);
+  if (available == 1) expired.reset();
+  common_ = {free_cell(common_random_, rare_, expired),
              choose_pickup(common_pickups, common_weight, common_random_)};
+  common_deadline_ = elapsed_ + common_lifetime;
 }
 
 void Board::schedule_rare() {
@@ -149,10 +166,20 @@ double Board::rare_time_left() const {
   return rare_.kind ? rare_deadline_ - elapsed_ : 0.0;
 }
 
-bool Board::rare_dimmed() const {
-  const double remaining = rare_time_left();
-  return remaining > 0.0 && remaining <= rare_flash_time &&
-         std::fmod(rare_flash_time - remaining, 1.0) < 0.5;
+double Board::rare_opacity() const {
+  return fast_flash_opacity(rare_time_left());
+}
+
+double Board::common_time_left() const {
+  return common_.kind ? common_deadline_ - elapsed_ : 0.0;
+}
+
+double Board::common_opacity() const {
+  const double remaining = common_time_left();
+  if (remaining > fast_flash_time && remaining <= common_slow_flash_time &&
+      std::fmod(common_slow_flash_time - remaining, 2.0) < 1.0)
+    return 0.0;
+  return fast_flash_opacity(remaining);
 }
 
 }  // namespace plainroot::snake

@@ -23,7 +23,9 @@ under `plainroot/games/snake/preferences.lua` in `XDG_CONFIG_HOME`.
 The trophy counter shows the score and the timer shows elapsed play time.
 Pickups follow the bundled [art pack manifest](godot/assets/pickups.json)
 for score, growth, and relative weights within each pickup group. A common
-pickup stays on the board. CPU, GPU, and Motherboard share a separate slot
+pickup lasts 15 seconds. It blinks slowly with five seconds left and flashes
+at the rare-pickup rate for the final three seconds. It respawns when
+collected or expired. CPU, GPU, and Motherboard share a separate slot
 that opens after a random wait of 8–15 seconds of active play. A rare pickup
 expires after 10 seconds and flashes for its final 3 seconds. Pausing stops
 both timers. Each growth point adds one body segment on a successive move.

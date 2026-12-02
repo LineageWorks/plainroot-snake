@@ -43,6 +43,8 @@ func check_pickups() -> bool:
 			return false
 		if not require(simulation.get_last_collected_frame() == frame, frame + " collection art"):
 			return false
+		if not require(simulation.get_common_pickup_time_left() > 14.86, "collection resets the common timer"):
+			return false
 		for growth in range(1, reward.x + 1):
 			if not require(simulation.get_cells().size() == start_size + growth, frame + " growth"):
 				return false
@@ -83,6 +85,40 @@ func wait_for_rare(simulation: SnakeSimulation) -> bool:
 			return true
 	return false
 
+func check_common_lifetime() -> bool:
+	var simulation := SnakeSimulation.new()
+	var starting_cell := simulation.get_food()
+	var slow_hidden := false
+	var slow_shown := false
+	var fast_dimmed := false
+	var fast_shown := false
+	if not require(simulation.get_common_pickup_time_left() == 15.0, "common lifetime starts at fifteen seconds"):
+		return false
+	for step in range(109):
+		var remaining := simulation.get_common_pickup_time_left()
+		var opacity := simulation.get_common_pickup_opacity()
+		if simulation.get_food() != starting_cell:
+			return require(simulation.get_elapsed_seconds() == 15 and remaining > 14.86 and opacity == 1.0
+				and simulation.get_score() == 0 and slow_hidden and slow_shown and fast_dimmed and fast_shown,
+				"common expires and respawns after both flash phases")
+		if remaining > 5.0 and not require(opacity == 1.0, "common is visible before flashing"):
+			return false
+		if remaining <= 5.0 and remaining > 3.0:
+			slow_hidden = slow_hidden or opacity == 0.0
+			slow_shown = slow_shown or opacity == 1.0
+			var expected := 0.0 if remaining > 4.0 else 1.0
+			if not require(opacity == expected, "one slow on/off cycle during the first two warning seconds"):
+				return false
+		if remaining <= 3.0:
+			fast_dimmed = fast_dimmed or opacity == 0.25
+			fast_shown = fast_shown or opacity == 1.0
+			var expected := 0.25 if fmod(3.0 - remaining, 0.75) < 0.375 else 1.0
+			if not require(opacity == expected, "final three seconds match the rare flash"):
+				return false
+		if not require(safe_step(simulation), "survive the common pickup timer"):
+			return false
+	return require(false, "common pickup did not expire")
+
 func check_rare_lifetime() -> bool:
 	var simulation := SnakeSimulation.new()
 	var common := simulation.get_food()
@@ -91,7 +127,7 @@ func check_rare_lifetime() -> bool:
 		return false
 	if not require(simulation.get_elapsed_seconds() >= 8, "rare waits at least eight seconds"):
 		return false
-	if not require(simulation.get_food() == common and simulation.get_rare_pickup_cell() != common
+	if not require(simulation.has_food() and simulation.get_rare_pickup_cell() != simulation.get_food()
 		and simulation.get_score() == 0, "rare spawns alongside an uncollected common pickup"):
 		return false
 	var initial := simulation.get_rare_pickup_time_left()
@@ -100,12 +136,20 @@ func check_rare_lifetime() -> bool:
 	var dimmed := false
 	var visible_again := false
 	var last_time := initial
+	var rare := simulation.get_rare_pickup_cell()
+	var common_replaced := simulation.get_food() != common
 	for step in range(75):
 		if simulation.get_rare_pickup_frame().is_empty():
 			break
 		last_time = simulation.get_rare_pickup_time_left()
-		if not require(last_time > 0.0 and last_time <= initial, "rare lifetime counts down"):
+		common_replaced = common_replaced or simulation.get_food() != common
+		if not require(last_time > 0.0 and last_time <= initial and simulation.get_rare_pickup_cell() == rare,
+			"rare lifetime counts down independently of common expiry"):
 			return false
+		if last_time <= 3.0:
+			var expected := 0.25 if fmod(3.0 - last_time, 0.75) < 0.375 else 1.0
+			if not require(simulation.get_rare_pickup_opacity() == expected, "rare flashes every 0.75 seconds"):
+				return false
 		if simulation.is_rare_pickup_dimmed():
 			if not require(last_time <= 3.0, "rare only flashes in the final three seconds"):
 				return false
@@ -114,10 +158,10 @@ func check_rare_lifetime() -> bool:
 			visible_again = true
 		if not require(safe_step(simulation), "survive the rare pickup timer"):
 			return false
-	return require(dimmed and visible_again and last_time <= 0.14 and simulation.get_food() == common
+	return require(dimmed and visible_again and last_time <= 0.14 and simulation.has_food() and common_replaced
 		and simulation.get_rare_pickup_frame().is_empty() and simulation.get_rare_pickup_time_left() == 0.0
 		and not simulation.is_rare_pickup_dimmed(),
-		"flashing alternates before expiration and the common pickup stays")
+		"rare flashing and expiration work across common respawns")
 
 func path_to_rare(simulation: SnakeSimulation) -> Array[Vector2i]:
 	var cells := simulation.get_cells()
@@ -153,10 +197,11 @@ func check_rare_rewards() -> bool:
 		if not expected.has(frame):
 			continue
 		var path := path_to_rare(simulation)
-		if path.is_empty() or path.size() * 0.14 >= simulation.get_rare_pickup_time_left():
+		var reward: Vector2i = expected[frame]
+		if path.is_empty() or path.size() * 0.14 >= simulation.get_rare_pickup_time_left() or (
+			(path.size() + reward.x) * 0.14 >= simulation.get_common_pickup_time_left()):
 			continue
 		var common := simulation.get_food()
-		var reward: Vector2i = expected[frame]
 		var start_size := simulation.get_cells().size()
 		for direction in path:
 			simulation.turn(direction)
@@ -176,7 +221,7 @@ func check_rare_rewards() -> bool:
 	return require(false, "missing rare rewards for " + str(expected.keys()))
 
 func run() -> void:
-	if not check_pickups() or not check_rare_lifetime() or not check_rare_rewards():
+	if not check_pickups() or not check_common_lifetime() or not check_rare_lifetime() or not check_rare_rewards():
 		return
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)

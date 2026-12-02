@@ -113,12 +113,14 @@ func _draw() -> void:
 	for y in range(side):
 		for x in range(side):
 			draw_texture_rect(grid_tile, Rect2(origin + Vector2(x, y) * cell, extent), false)
-	if simulation.has_food():
-		_sprite(simulation.get_pickup_frame(), Rect2(origin + Vector2(simulation.get_food()) * cell, extent))
+	var common_opacity := simulation.get_common_pickup_opacity()
+	if simulation.has_food() and common_opacity > 0.0:
+		var rect := Rect2(origin + Vector2(simulation.get_food()) * cell, extent)
+		_sprite(simulation.get_pickup_frame(), rect, Color(1.0, 1.0, 1.0, common_opacity))
 	var rare_frame := simulation.get_rare_pickup_frame()
 	if not rare_frame.is_empty():
 		var rect := Rect2(origin + Vector2(simulation.get_rare_pickup_cell()) * cell, extent)
-		var opacity := 0.25 if simulation.is_rare_pickup_dimmed() else 1.0
+		var opacity := simulation.get_rare_pickup_opacity()
 		_sprite(rare_frame, rect, Color(1.0, 1.0, 1.0, opacity))
 	var cells := simulation.get_cells()
 	for index in range(cells.size() - 1, -1, -1):
