@@ -14,6 +14,20 @@ func apply(tokens: Dictionary) -> void:
 	_set_button(&"OptionButton", tokens.surface_container_high, tokens.on_surface, tokens.primary, tokens)
 	set_constant(&"modulate_arrow", &"OptionButton", 1)
 
+	var field := _surface(tokens.surface_container_high, 8, tokens.space_3)
+	field.set_border_width_all(1)
+	field.border_color = tokens.outline
+	var field_focus := _surface(Color.TRANSPARENT, 8, 0.0)
+	field_focus.set_border_width_all(2)
+	field_focus.border_color = tokens.primary
+	set_stylebox(&"normal", &"LineEdit", field)
+	set_stylebox(&"focus", &"LineEdit", field_focus)
+	set_color(&"font_color", &"LineEdit", tokens.on_surface)
+	set_color(&"caret_color", &"LineEdit", tokens.on_surface)
+	set_color(&"selection_color", &"LineEdit", tokens.primary)
+	set_color(&"font_selected_color", &"LineEdit", tokens.on_primary)
+	set_constant(&"scrollbar_h_separation", &"ScrollContainer", 8)
+
 	var popup_panel := _surface(tokens.surface_container_high, 12, tokens.space_3)
 	popup_panel.set_border_width_all(1)
 	popup_panel.border_color = tokens.outline_variant

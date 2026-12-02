@@ -91,3 +91,36 @@ msgstr "תפריט ראשי"
 #, c-format
 msgid "Final score: %d"
 msgstr "תוצאה סופית: %d"
+
+msgid "High scores"
+msgstr "טבלת שיאים"
+
+msgid "Player name"
+msgstr "שם השחקן"
+
+msgid "Save score"
+msgstr "שמירת התוצאה"
+
+msgid "This score did not make the top 10."
+msgstr "התוצאה לא נכנסה לעשירייה הראשונה."
+
+msgid "Enter a valid player name."
+msgstr "יש להזין שם שחקן תקין."
+
+msgid "Unable to save the score."
+msgstr "לא ניתן לשמור את התוצאה."
+
+msgid "Unable to load scores."
+msgstr "לא ניתן לטעון את התוצאות."
+
+msgid "No scores yet."
+msgstr "אין עדיין תוצאות."
+
+msgid "Rank"
+msgstr "מקום"
+
+msgid "Player"
+msgstr "שחקן"
+
+msgid "Score"
+msgstr "ניקוד"

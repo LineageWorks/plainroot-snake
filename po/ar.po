@@ -91,3 +91,36 @@ msgstr "القائمة الرئيسية"
 #, c-format
 msgid "Final score: %d"
 msgstr "النتيجة النهائية: %d"
+
+msgid "High scores"
+msgstr "أعلى النتائج"
+
+msgid "Player name"
+msgstr "اسم اللاعب"
+
+msgid "Save score"
+msgstr "احفظ النتيجة"
+
+msgid "This score did not make the top 10."
+msgstr "لم تدخل هذه النتيجة ضمن أفضل عشر نتائج."
+
+msgid "Enter a valid player name."
+msgstr "أدخل اسم لاعب صالحًا."
+
+msgid "Unable to save the score."
+msgstr "تعذر حفظ النتيجة."
+
+msgid "Unable to load scores."
+msgstr "تعذر تحميل النتائج."
+
+msgid "No scores yet."
+msgstr "لا توجد نتائج حتى الآن."
+
+msgid "Rank"
+msgstr "المركز"
+
+msgid "Player"
+msgstr "اللاعب"
+
+msgid "Score"
+msgstr "النتيجة"

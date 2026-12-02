@@ -136,8 +136,51 @@ func run() -> void:
 	game._physics_process(4.0)
 	if not require(game.screen == game.Screen.GAME_OVER, "wall collision shows Game Over"):
 		return
-	game.rows.get_child(2).pressed.emit()
+	var finished_score: int = game.simulation.get_score()
+	if not require(root.gui_get_focus_owner() == game.name_input and game.save_score_button.disabled, "game over asks for a name"):
+		return
+	game.name_input.text = "أمل Levi"
+	game.name_input.text_changed.emit(game.name_input.text)
+	if not require(not game.save_score_button.disabled, "a player name enables saving"):
+		return
+	send_key(KEY_ENTER)
+	if not require(game.screen == game.Screen.HIGH_SCORES, "Enter saves and opens high scores"):
+		return
+	var stored: Variant = SnakeScoreTable.new().read()
+	if not require(stored is Array and stored.size() == 1 and stored[0].name == "أمل Levi" and stored[0].score == finished_score, "score and Unicode name persisted"):
+		return
+	game.rows.get_child(game.rows.get_child_count() - 2).pressed.emit()
 	if not require(game.screen == game.Screen.PLAYING and game.simulation.get_score() == 0, "Play Again resets the board"):
+		return
+	if not check_high_scores():
+		return
+	game._show(game.Screen.TITLE)
+	game.rows.get_child(4).pressed.emit()
+	if not require(game.screen == game.Screen.HIGH_SCORES and game.score_rows.get_child_count() == 11, "title opens a table with ten scores"):
 		return
 	print("Godot Snake smoke passed.")
 	quit()
+
+func check_high_scores() -> bool:
+	var table := SnakeScoreTable.new()
+	if not require(table.submit("Bad\tName", 99999, "%032x" % 99) == SnakeScoreTable.INVALID_NAME, "name rejects embedded tabs"):
+		return false
+	for index in range(13):
+		var result := table.submit("Player %d" % index, 10000 + index, "%032x" % (index + 1))
+		if not require(result == SnakeScoreTable.SAVED, "save ranked score"):
+			return false
+	if not require(table.submit("Duplicate", 10012, "%032x" % 13) == SnakeScoreTable.SAVED, "retries accept the round id"):
+		return false
+	if not require(table.submit("Later tie", 10012, "%032x" % 20) == SnakeScoreTable.SAVED, "save tied score"):
+		return false
+	if not require(table.submit("Below cutoff", 0, "%032x" % 21) == SnakeScoreTable.BELOW_CUTOFF, "below cutoff keeps the table"):
+		return false
+	var ranked: Variant = SnakeScoreTable.new().read()
+	if not require(ranked is Array and ranked.size() == 10, "only ten scores persist"):
+		return false
+	if not require(ranked[0].name == "Player 12" and ranked[1].name == "Later tie", "ties retain earlier entries and retries do not duplicate"):
+		return false
+	for index in range(1, ranked.size()):
+		if not require(ranked[index - 1].score >= ranked[index].score, "scores are descending"):
+			return false
+	return true

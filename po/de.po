@@ -91,3 +91,36 @@ msgstr "Hauptmenü"
 #, c-format
 msgid "Final score: %d"
 msgstr "Endpunktzahl: %d"
+
+msgid "High scores"
+msgstr "Bestenliste"
+
+msgid "Player name"
+msgstr "Spielername"
+
+msgid "Save score"
+msgstr "Punktestand speichern"
+
+msgid "This score did not make the top 10."
+msgstr "Diese Punktzahl hat es nicht in die Top 10 geschafft."
+
+msgid "Enter a valid player name."
+msgstr "Gib einen gültigen Spielernamen ein."
+
+msgid "Unable to save the score."
+msgstr "Der Punktestand konnte nicht gespeichert werden."
+
+msgid "Unable to load scores."
+msgstr "Die Bestenliste konnte nicht geladen werden."
+
+msgid "No scores yet."
+msgstr "Noch keine Ergebnisse."
+
+msgid "Rank"
+msgstr "Rang"
+
+msgid "Player"
+msgstr "Spieler"
+
+msgid "Score"
+msgstr "Punkte"

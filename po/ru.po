@@ -91,3 +91,36 @@ msgstr "Главное меню"
 #, c-format
 msgid "Final score: %d"
 msgstr "Итоговый счёт: %d"
+
+msgid "High scores"
+msgstr "Таблица рекордов"
+
+msgid "Player name"
+msgstr "Имя игрока"
+
+msgid "Save score"
+msgstr "Сохранить результат"
+
+msgid "This score did not make the top 10."
+msgstr "Этот результат не вошёл в десятку лучших."
+
+msgid "Enter a valid player name."
+msgstr "Введите допустимое имя игрока."
+
+msgid "Unable to save the score."
+msgstr "Не удалось сохранить результат."
+
+msgid "Unable to load scores."
+msgstr "Не удалось загрузить результаты."
+
+msgid "No scores yet."
+msgstr "Результатов пока нет."
+
+msgid "Rank"
+msgstr "Место"
+
+msgid "Player"
+msgstr "Игрок"
+
+msgid "Score"
+msgstr "Очки"

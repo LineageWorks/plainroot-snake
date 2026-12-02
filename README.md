@@ -24,5 +24,9 @@ The trophy counter shows the score and the timer shows elapsed play time.
 Pickups follow the bundled [art pack manifest](godot/assets/pickups.json)
 for score, growth, and relative spawn weight. Each growth point adds one
 body segment. Extra segments appear on subsequent moves.
-After a collision, choose Play again or Main menu. All menus support
-pointer input and keyboard focus.
+At the end of a round, enter a name and save the score. Snake keeps the
+10 highest scores, with earlier entries first when scores are tied. Open
+High scores from the title screen to view the local table. Play again and
+Main menu can be used to leave a finished round without saving. The table
+is stored under `plainroot/games/snake/scores.tsv` in `XDG_DATA_HOME`.
+All menus support pointer input and keyboard focus.

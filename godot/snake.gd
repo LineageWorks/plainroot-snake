@@ -1,6 +1,6 @@
 extends Control
 
-enum Screen { TITLE, PLAYING, PAUSED, OPTIONS, GAME_OVER }
+enum Screen { TITLE, PLAYING, PAUSED, OPTIONS, GAME_OVER, HIGH_SCORES }
 
 const GAME_ID := "snake"
 const LANGUAGES := ["system", "en", "de", "ru", "ar", "he"]
@@ -10,10 +10,12 @@ const KEY_SCHEMES := [
 ]
 const DIRECTIONS := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const MenuTheme := preload("res://menu_theme.gd")
+const ScoreRows := preload("res://score_rows.gd")
 
 var simulation := SnakeSimulation.new()
 var preferences := PlainrootGamePreferences.new()
 var theme_source := PlainrootTheme.new()
+var score_table := SnakeScoreTable.new()
 var tokens: Dictionary
 var portal_dark := true
 var screen := Screen.TITLE
@@ -28,6 +30,15 @@ var rows: VBoxContainer
 var save_status: Label
 var movement_choice: OptionButton
 var language_choice: OptionButton
+var name_input: LineEdit
+var score_feedback: Label
+var save_score_button: Button
+var prompt_scroll: ScrollContainer
+var score_scroll: ScrollContainer
+var score_rows: VBoxContainer
+var round_id := ""
+var scores_from_round := false
+var scores_notice := ""
 
 func _ready() -> void:
 	system_locale = TranslationServer.get_locale()
@@ -67,6 +78,7 @@ func _apply_theme(next_tokens: Dictionary) -> void:
 		DisplayServer.window_set_icon($Board.get_icon("app").get_image())
 	if rows != null:
 		_apply_menu_spacing()
+		_resize_menu.call_deferred()
 		for control in rows.get_children():
 			if control is OptionButton:
 				control.get_popup().theme = next_theme
@@ -93,6 +105,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			Screen.PLAYING: _show(Screen.PAUSED)
 			Screen.PAUSED: _resume()
 			Screen.OPTIONS: _show(options_origin)
+			Screen.HIGH_SCORES: _show(Screen.TITLE)
 			_: return
 		get_viewport().set_input_as_handled()
 		return
@@ -125,6 +138,9 @@ func _show(next: Screen) -> void:
 		card = null
 		inset = null
 		rows = null
+		prompt_scroll = null
+		score_scroll = null
+		score_rows = null
 	if screen == Screen.PLAYING:
 		return
 	if screen == Screen.PAUSED and _try_pause_probe():
@@ -136,6 +152,7 @@ func _show(next: Screen) -> void:
 			_label(tr("Ready for a round?"))
 			_button(tr("Start"), _start, true, "play")
 			_button(tr("Options"), _options, false, "settings")
+			_button(tr("High scores"), func() -> void: _open_scores(false), false, "score")
 			_button(tr("Exit"), get_tree().quit)
 		Screen.PAUSED:
 			_label(tr("Paused"), 28)
@@ -157,10 +174,92 @@ func _show(next: Screen) -> void:
 			_button(tr("Back"), func() -> void: _show(options_origin))
 			movement_choice.grab_focus()
 		Screen.GAME_OVER:
-			_label(tr("Game over"), 28)
-			_label(tr("Final score: %d") % simulation.get_score())
-			_button(tr("Play again"), _start, true, "restart")
-			_button(tr("Main menu"), func() -> void: _show(Screen.TITLE))
+			_make_score_prompt()
+		Screen.HIGH_SCORES:
+			_make_score_table()
+
+func _make_score_prompt() -> void:
+	round_id = Crypto.new().generate_random_bytes(16).hex_encode()
+	_label(tr("Game over"), 28)
+	_label(tr("Final score: %d") % simulation.get_score())
+	_label(tr("Player name"))
+	name_input = LineEdit.new()
+	name_input.accessibility_name = tr("Player name")
+	name_input.text_direction = Control.TEXT_DIRECTION_AUTO
+	name_input.max_length = 24
+	name_input.custom_minimum_size.y = 44
+	rows.add_child(name_input)
+	score_feedback = _label("")
+	score_feedback.hide()
+	save_score_button = _button(tr("Save score"), _save_score, true)
+	save_score_button.disabled = true
+	name_input.text_changed.connect(func(text: String) -> void:
+		save_score_button.disabled = text.strip_edges().is_empty()
+		if score_feedback.visible:
+			score_feedback.hide()
+			_resize_menu.call_deferred()
+	)
+	name_input.text_submitted.connect(func(_text: String) -> void: _save_score())
+	_round_actions()
+	name_input.grab_focus()
+	_resize_menu.call_deferred()
+
+func _save_score() -> void:
+	if screen != Screen.GAME_OVER or name_input.text.strip_edges().is_empty():
+		return
+	match score_table.submit(name_input.text, simulation.get_score(), round_id):
+		SnakeScoreTable.SAVED:
+			_open_scores(true)
+		SnakeScoreTable.BELOW_CUTOFF:
+			_open_scores(true, tr("This score did not make the top 10."))
+		SnakeScoreTable.INVALID_NAME:
+			_set_score_feedback(tr("Enter a valid player name."))
+			name_input.grab_focus()
+		_:
+			_set_score_feedback(tr("Unable to save the score."))
+
+func _set_score_feedback(message: String) -> void:
+	score_feedback.text = message
+	score_feedback.show()
+	_resize_menu.call_deferred()
+
+func _open_scores(from_round: bool, notice: String = "") -> void:
+	scores_from_round = from_round
+	scores_notice = notice
+	_show(Screen.HIGH_SCORES)
+
+func _make_score_table() -> void:
+	_label(tr("High scores"), 28)
+	if not scores_notice.is_empty():
+		_label(scores_notice)
+	var entries: Variant = score_table.read()
+	if entries == null:
+		_label(tr("Unable to load scores."))
+	elif entries.is_empty():
+		_label(tr("No scores yet."))
+	else:
+		score_scroll = _vertical_scroll()
+		var table := ScoreRows.new()
+		score_rows = table
+		table.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		score_scroll.add_child(table)
+		table.show_scores(entries)
+		rows.add_child(score_scroll)
+	if scores_from_round:
+		_round_actions(true)
+	else:
+		_button(tr("Back"), func() -> void: _show(Screen.TITLE), true)
+	_resize_menu.call_deferred()
+
+func _vertical_scroll() -> ScrollContainer:
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.get_v_scroll_bar().focus_mode = Control.FOCUS_ALL
+	return scroll
+
+func _round_actions(primary: bool = false) -> void:
+	_button(tr("Play again"), _start, primary, "restart")
+	_button(tr("Main menu"), func() -> void: _show(Screen.TITLE))
 
 func _try_pause_probe() -> bool:
 	var font := OS.get_environment("PLAINROOT_GODOT_PROBE_FONT")
@@ -192,7 +291,14 @@ func _make_menu() -> void:
 	inset = MarginContainer.new()
 	card.add_child(inset)
 	rows = VBoxContainer.new()
-	inset.add_child(rows)
+	if screen == Screen.GAME_OVER:
+		prompt_scroll = _vertical_scroll()
+		prompt_scroll.follow_focus = true
+		inset.add_child(prompt_scroll)
+		rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		prompt_scroll.add_child(rows)
+	else:
+		inset.add_child(rows)
 	_apply_menu_spacing()
 
 func _apply_menu_spacing() -> void:
@@ -203,6 +309,13 @@ func _apply_menu_spacing() -> void:
 func _resize_menu() -> void:
 	if card != null:
 		card.custom_minimum_size.x = clampf(size.x - 48.0, 0.0, 340.0)
+	if prompt_scroll != null:
+		var available_height := maxf(72.0, size.y - 48.0 - 2.0 * float(tokens.space_6))
+		prompt_scroll.custom_minimum_size.y = minf(rows.get_combined_minimum_size().y, available_height)
+	if score_scroll != null:
+		var surrounding_height := card.get_combined_minimum_size().y - score_scroll.custom_minimum_size.y
+		var available_height := maxf(72.0, size.y - surrounding_height - 48.0)
+		score_scroll.custom_minimum_size.y = minf(score_rows.get_combined_minimum_size().y, available_height)
 
 func _label(text: String, font_size: int = 16) -> Label:
 	var label := Label.new()
@@ -212,7 +325,7 @@ func _label(text: String, font_size: int = 16) -> Label:
 	rows.add_child(label)
 	return label
 
-func _button(text: String, callback: Callable, primary: bool = false, icon: String = "") -> void:
+func _button(text: String, callback: Callable, primary: bool = false, icon: String = "") -> Button:
 	var button := Button.new()
 	button.text = text
 	button.custom_minimum_size.y = 44
@@ -225,6 +338,7 @@ func _button(text: String, callback: Callable, primary: bool = false, icon: Stri
 	rows.add_child(button)
 	if primary:
 		button.grab_focus()
+	return button
 
 func _set_button_icon(button: Button) -> void:
 	button.icon = $Board.get_icon(button.get_meta("art_icon"),
