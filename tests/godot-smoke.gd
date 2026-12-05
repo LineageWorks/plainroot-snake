@@ -220,6 +220,19 @@ func check_rare_rewards() -> bool:
 			return true
 	return require(false, "missing rare rewards for " + str(expected.keys()))
 
+func check_snake_graphics(board: Control) -> bool:
+	for dark in [true, false]:
+		board.set_palette(dark, Color.WHITE, Color.RED)
+		var original: Image = board.atlas.get_image()
+		board.set_palette(dark, Color.WHITE, Color.RED, Color.HOT_PINK)
+		var themed: Image = board.atlas.get_image()
+		for frame: String in ["head-east", "head-east-tongue-reach", "body-east-west", "tail-connect-east", "resistor", "cpu"]:
+			var area := Rect2i(board.frame_regions[frame])
+			var differs := original.get_region(area).get_data() != themed.get_region(area).get_data()
+			if not require(differs == (frame != "resistor" and frame != "cpu"), "skin colors only the snake " + frame):
+				return false
+	return true
+
 func run() -> void:
 	if not check_pickups() or not check_common_lifetime() or not check_rare_lifetime() or not check_rare_rewards():
 		return
@@ -227,7 +240,7 @@ func run() -> void:
 	root.add_child(game)
 	game.set_physics_process(false)
 	await process_frame
-	if not require(game.screen == game.Screen.TITLE, "title screen"):
+	if not require(game.screen == game.Screen.TITLE, "title screen") or not check_snake_graphics(game.get_node("Board")):
 		return
 
 	game.rows.get_child(2).pressed.emit()

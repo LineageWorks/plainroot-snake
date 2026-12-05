@@ -8,6 +8,11 @@ pack. The menus and board follow the theme selected in Plainroot Appearance
 and update while the game runs. When Settingsd has no theme selection, Snake
 uses the desktop's light or dark preference and a built-in Plainroot palette.
 
+The installed `org.plainroot.snake` theme generator maps an Appearance color
+to the circuit-green paint on the head, body, tail, and collection animation.
+The sprite shading, pickups, board artwork, and menus have their own colors.
+Apply a theme with the generator installed to update the snake while it runs.
+
 From the Games workspace, run `just run-snake` to play, `just test` to run
 the headless scene test, or `just stage` to create the Linux export.
 The staged executable is `.stage/usr/bin/plainroot-snake`.

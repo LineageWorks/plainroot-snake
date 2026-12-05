@@ -73,7 +73,9 @@ func _apply_theme(next_tokens: Dictionary) -> void:
 	next_theme.apply(tokens)
 	theme = next_theme
 	RenderingServer.set_default_clear_color(tokens.surface)
-	$Board.set_palette(tokens.dark, tokens.on_surface, tokens.error)
+	var skin := theme_source.get_theme_target_tokens("org.plainroot.snake")
+	$Board.set_palette(tokens.dark, tokens.on_surface, tokens.error,
+		skin.get("primary", Color.TRANSPARENT))
 	if DisplayServer.has_feature(DisplayServer.FEATURE_ICON):
 		DisplayServer.window_set_icon($Board.get_icon("app").get_image())
 	if rows != null:

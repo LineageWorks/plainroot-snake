@@ -14,6 +14,7 @@ const CORNERS := {
 var simulation: SnakeSimulation
 var palette_dir := "res://assets/dark"
 var atlas: Texture2D
+var skin_color := Color.TRANSPARENT
 var grid_tile: Texture2D
 var score_icon: Texture2D
 var frame_regions: Dictionary
@@ -39,14 +40,41 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	resized.connect(queue_redraw)
 
-func set_palette(dark: bool, foreground: Color, error: Color) -> void:
-	palette_dir = "res://assets/dark" if dark else "res://assets/light"
-	atlas = load(palette_dir.path_join("atlas.png"))
-	grid_tile = load(palette_dir.path_join("cell.png"))
-	score_icon = get_icon("score")
+func set_palette(dark: bool, foreground: Color, error: Color,
+		appearance_color: Color = Color.TRANSPARENT) -> void:
+	var next_dir := "res://assets/dark" if dark else "res://assets/light"
+	if atlas == null or palette_dir != next_dir or skin_color != appearance_color:
+		palette_dir = next_dir
+		skin_color = appearance_color
+		var source: Texture2D = load(palette_dir.path_join("atlas.png"))
+		atlas = _tint_snake(source, skin_color)
+		grid_tile = load(palette_dir.path_join("cell.png"))
+		score_icon = get_icon("score")
 	hud_color = foreground
 	border_color = error
 	queue_redraw()
+
+func _tint_snake(source: Texture2D, tint: Color) -> Texture2D:
+	if tint.a == 0.0:
+		return source
+	var pixels: Image = source.get_image().duplicate()
+	if pixels.is_compressed() and pixels.decompress() != OK:
+		return source
+	var hue := tint.h
+	var saturation := tint.s
+	for frame: String in frame_regions:
+		if not (frame.begins_with("head-") or frame.begins_with("body-") or frame.begins_with("tail-")):
+			continue
+		var area := Rect2i(frame_regions[frame])
+		for y in range(area.position.y, area.end.y):
+			for x in range(area.position.x, area.end.x):
+				var pixel := pixels.get_pixel(x, y)
+				# The circuit-green paint is separate from outlines, eyes and copper details.
+				var paint := smoothstep(0.02, 0.08, pixel.g - maxf(pixel.r, pixel.b))
+				if pixel.a > 0.0 and paint > 0.0:
+					var shade := Color.from_hsv(hue, saturation, pixel.v, pixel.a)
+					pixels.set_pixel(x, y, pixel.lerp(shade, paint))
+	return ImageTexture.create_from_image(pixels)
 
 func get_icon(name: String, inverted: bool = false) -> Texture2D:
 	var directory := palette_dir
