@@ -35,3 +35,10 @@ High scores from the title screen to view the local table. Play again and
 Main menu can be used to leave a finished round without saving. The table
 is stored under `plainroot/games/snake/scores.tsv` in `XDG_DATA_HOME`.
 All menus support pointer input and keyboard focus.
+
+## License
+
+The software is licensed under the [GNU General Public License](LICENSE),
+version 3 or any later version (`GPL-3.0-or-later`).
+Original Plainroot artwork is credited to Lineage Works under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
