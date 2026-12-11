@@ -19,6 +19,86 @@ func send_key(key: Key) -> void:
 	event.pressed = false
 	root.push_input(event)
 
+func send_button(button: JoyButton) -> void:
+	for pressed in [true, false]:
+		var event := InputEventJoypadButton.new()
+		event.button_index = button
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+
+func send_stick(axis: JoyAxis, value: float) -> void:
+	for strength in [value, 0.0]:
+		var event := InputEventJoypadMotion.new()
+		event.axis = axis
+		event.axis_value = strength
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+
+func check_controller(game) -> bool:
+	var start := root.gui_get_focus_owner()
+	send_button(JOY_BUTTON_DPAD_DOWN)
+	var options := root.gui_get_focus_owner()
+	if not require(options is Button and options.text == "Options", "D-pad focuses Options"):
+		return false
+	send_button(JOY_BUTTON_DPAD_UP)
+	if not require(start is Button and root.gui_get_focus_owner() == start, "D-pad returns focus to Start"):
+		return false
+	send_button(JOY_BUTTON_A)
+	if not require(game.screen == game.Screen.PLAYING, "controller selects Start"):
+		return false
+
+	send_stick(JOY_AXIS_LEFT_Y, -0.25)
+	game.simulation.advance(0.14)
+	if not require(game.simulation.get_direction() == Vector2i.RIGHT, "stick motion inside the dead zone keeps the direction"):
+		return false
+	send_button(JOY_BUTTON_DPAD_UP)
+	game.simulation.advance(0.14)
+	if not require(game.simulation.get_direction() == Vector2i.UP, "D-pad turns the snake"):
+		return false
+	for turn in [
+		[JOY_AXIS_LEFT_X, 0.9, Vector2i.RIGHT], [JOY_AXIS_LEFT_Y, 0.9, Vector2i.DOWN],
+		[JOY_AXIS_LEFT_X, -0.9, Vector2i.LEFT], [JOY_AXIS_LEFT_Y, -0.9, Vector2i.UP],
+	]:
+		send_stick(turn[0], turn[1])
+		game.simulation.advance(0.14)
+		if not require(game.simulation.get_direction() == turn[2], "left stick turns toward " + str(turn[2])):
+			return false
+
+	send_button(JOY_BUTTON_START)
+	if not require(game.screen == game.Screen.PAUSED, "controller Start pauses"):
+		return false
+	await process_frame
+	send_button(JOY_BUTTON_DPAD_DOWN)
+	send_button(JOY_BUTTON_A)
+	if not require(game.screen == game.Screen.OPTIONS, "controller opens Options"):
+		return false
+	send_button(JOY_BUTTON_START)
+	if not require(game.screen == game.Screen.OPTIONS, "controller Start leaves Options in place"):
+		return false
+	send_button(JOY_BUTTON_B)
+	if not require(game.screen == game.Screen.PAUSED, "controller back returns to Pause"):
+		return false
+	send_button(JOY_BUTTON_START)
+	if not require(game.screen == game.Screen.PLAYING, "controller Start resumes"):
+		return false
+	send_button(JOY_BUTTON_START)
+	send_button(JOY_BUTTON_A)
+	if not require(game.screen == game.Screen.PLAYING, "controller selects Resume"):
+		return false
+	game._show(game.Screen.TITLE)
+	await process_frame
+	send_button(JOY_BUTTON_DPAD_DOWN)
+	send_button(JOY_BUTTON_DPAD_DOWN)
+	send_button(JOY_BUTTON_A)
+	if not require(game.screen == game.Screen.HIGH_SCORES, "controller opens High scores"):
+		return false
+	send_button(JOY_BUTTON_B)
+	if not require(game.screen == game.Screen.TITLE, "controller back returns to the title"):
+		return false
+	print("Snake controller smoke passed.")
+	return true
+
 func check_pickups() -> bool:
 	# Expected growth and score from the v6 circuit art preview.
 	var expected := {
@@ -242,6 +322,8 @@ func run() -> void:
 	await process_frame
 	if not require(game.screen == game.Screen.TITLE, "title screen") or not check_snake_graphics(game.get_node("Board")):
 		return
+	if not await check_controller(game):
+		return
 
 	game.rows.get_child(2).pressed.emit()
 	if not require(game.screen == game.Screen.PLAYING, "Start enters gameplay"):
@@ -295,6 +377,10 @@ func run() -> void:
 		if not require(game.rows.is_layout_rtl() == (language in ["ar", "he"]), "layout direction for " + language):
 			return
 		if not require((game.rows.get_child(0).text == "Options") == (language == "en"), "Options label for " + language):
+			return
+		var help := game.rows.get_child(game.rows.get_child_count() - 2) as Label
+		if not require(help != null and help.text.begins_with("Controller: Steer") == (language == "en"),
+			"translated controller help for " + language):
 			return
 
 	game.rows.get_child(game.rows.get_child_count() - 1).pressed.emit()

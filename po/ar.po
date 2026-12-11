@@ -40,6 +40,9 @@ msgstr "مفاتيح الحركة"
 msgid "Arrow keys"
 msgstr "مفاتيح الأسهم"
 
+msgid "Controller: Steer with the D-pad or left stick. Start pauses or resumes."
+msgstr "وحدة التحكم: وجّه الثعبان بلوحة الاتجاهات أو العصا اليسرى. اضغط زر البدء لإيقاف اللعب مؤقتًا أو استئنافه."
+
 msgid "Language"
 msgstr "اللغة"
 

@@ -17,8 +17,12 @@ From the Games workspace, run `just run-snake` to play, `just test` to run
 the headless scene test, or `just stage` to create the Linux export.
 The staged executable is `.stage/usr/bin/plainroot-snake`.
 
-The title screen has Start, Options, and Exit. Press Escape during a round
-to pause. Resume returns to the same board and timer. Options lets you
+The title screen has Start, Options, High scores, and Exit. On a controller,
+use the D-pad to move between menu buttons, the lower face button (Cross on
+PlayStation) to select, and the right face button (Circle) to go back from
+Options or High scores. Steer with the D-pad or left stick. Press Escape on
+the keyboard or Start (Options on PlayStation) on the controller to pause
+or resume. Resume returns to the same board and timer. Options lets you
 choose Arrow keys or WASD, as well as System default, English, German,
 Russian, Arabic, or Hebrew. Language changes take effect immediately.
 Set `PLAINROOT_LOCALE` to a supported language when launching from the

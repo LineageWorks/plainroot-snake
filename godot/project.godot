@@ -10,6 +10,29 @@ display_server/driver.linuxbsd="wayland"
 window/size/viewport_width=800
 window/size/viewport_height=720
 
+[input]
+
+snake_pause={
+"deadzone": 0.5,
+"events": [Object(InputEventJoypadButton,"device":-1,"button_index":6)]
+}
+snake_turn_up={
+"deadzone": 0.5,
+"events": [Object(InputEventJoypadButton,"device":-1,"button_index":11), Object(InputEventJoypadMotion,"device":-1,"axis":1,"axis_value":-1.0)]
+}
+snake_turn_right={
+"deadzone": 0.5,
+"events": [Object(InputEventJoypadButton,"device":-1,"button_index":14), Object(InputEventJoypadMotion,"device":-1,"axis":0,"axis_value":1.0)]
+}
+snake_turn_down={
+"deadzone": 0.5,
+"events": [Object(InputEventJoypadButton,"device":-1,"button_index":12), Object(InputEventJoypadMotion,"device":-1,"axis":1,"axis_value":1.0)]
+}
+snake_turn_left={
+"deadzone": 0.5,
+"events": [Object(InputEventJoypadButton,"device":-1,"button_index":13), Object(InputEventJoypadMotion,"device":-1,"axis":0,"axis_value":-1.0)]
+}
+
 [internationalization]
 locale/translations=PackedStringArray("res://locale/de.po", "res://locale/ru.po", "res://locale/ar.po", "res://locale/he.po")
 

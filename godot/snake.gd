@@ -9,6 +9,7 @@ const KEY_SCHEMES := [
 	[KEY_W, KEY_D, KEY_S, KEY_A],
 ]
 const DIRECTIONS := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
+const TURN_ACTIONS := [&"snake_turn_up", &"snake_turn_right", &"snake_turn_down", &"snake_turn_left"]
 const MenuTheme := preload("res://menu_theme.gd")
 const ScoreRows := preload("res://plainroot_score_rows.gd")
 
@@ -41,6 +42,8 @@ var scores_from_round := false
 var scores_notice := ""
 
 func _ready() -> void:
+	_add_controller_menu_button(&"ui_accept", JOY_BUTTON_A)
+	_add_controller_menu_button(&"ui_cancel", JOY_BUTTON_B)
 	system_locale = TranslationServer.get_locale()
 	var stored := preferences.read(GAME_ID, {"controls": "arrows", "language": "system"})
 	controls = "wasd" if stored.controls == "wasd" else "arrows"
@@ -99,23 +102,52 @@ func _physics_process(delta: float) -> void:
 	if simulation.is_finished():
 		_show(Screen.GAME_OVER)
 
-func _unhandled_key_input(event: InputEvent) -> void:
-	if not event is InputEventKey or not event.pressed or event.echo:
-		return
-	if event.physical_keycode == KEY_ESCAPE:
-		match screen:
-			Screen.PLAYING: _show(Screen.PAUSED)
-			Screen.PAUSED: _resume()
-			Screen.OPTIONS: _show(options_origin)
-			Screen.HIGH_SCORES: _show(Screen.TITLE)
-			_: return
-		get_viewport().set_input_as_handled()
-		return
-	if screen == Screen.PLAYING:
+func _add_controller_menu_button(action: StringName, button: JoyButton) -> void:
+	var event := InputEventJoypadButton.new()
+	event.device = -1
+	event.button_index = button
+	if not InputMap.action_has_event(action, event):
+		InputMap.action_add_event(action, event)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		if not event.pressed or event.echo:
+			return
+		if event.physical_keycode == KEY_ESCAPE:
+			_leave_screen()
+			return
+		if screen != Screen.PLAYING:
+			return
 		var index: int = KEY_SCHEMES[1 if controls == "wasd" else 0].find(event.physical_keycode)
 		if index >= 0:
-			simulation.turn(DIRECTIONS[index])
-			get_viewport().set_input_as_handled()
+			_turn(index)
+		return
+
+	if event.is_action_pressed(&"snake_pause") and screen in [Screen.PLAYING, Screen.PAUSED]:
+		_leave_screen()
+		return
+	if event is InputEventJoypadButton and event.is_action_pressed(&"ui_cancel") and screen in [Screen.OPTIONS, Screen.HIGH_SCORES]:
+		_leave_screen()
+		return
+	if screen != Screen.PLAYING:
+		return
+	for index in TURN_ACTIONS.size():
+		if event.is_action_pressed(TURN_ACTIONS[index], false, true):
+			_turn(index)
+			return
+
+func _leave_screen() -> void:
+	match screen:
+		Screen.PLAYING: _show(Screen.PAUSED)
+		Screen.PAUSED: _resume()
+		Screen.OPTIONS: _show(options_origin)
+		Screen.HIGH_SCORES: _show(Screen.TITLE)
+		_: return
+	get_viewport().set_input_as_handled()
+
+func _turn(index: int) -> void:
+	simulation.turn(DIRECTIONS[index])
+	get_viewport().set_input_as_handled()
 
 func _start() -> void:
 	simulation.reset()
@@ -173,6 +205,7 @@ func _show(next: Screen) -> void:
 			language_choice.item_selected.connect(_language_selected)
 			save_status = _label("")
 			save_status.hide()
+			_label(tr("Controller: Steer with the D-pad or left stick. Start pauses or resumes."))
 			_button(tr("Back"), func() -> void: _show(options_origin))
 			movement_choice.grab_focus()
 		Screen.GAME_OVER:

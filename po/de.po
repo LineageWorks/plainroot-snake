@@ -40,6 +40,9 @@ msgstr "Bewegungstasten"
 msgid "Arrow keys"
 msgstr "Pfeiltasten"
 
+msgid "Controller: Steer with the D-pad or left stick. Start pauses or resumes."
+msgstr "Controller: Steuere mit dem Steuerkreuz oder dem linken Stick. Mit Start pausierst du das Spiel oder setzt es fort."
+
 msgid "Language"
 msgstr "Sprache"
 

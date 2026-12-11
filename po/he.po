@@ -40,6 +40,9 @@ msgstr "מקשי תנועה"
 msgid "Arrow keys"
 msgstr "מקשי חצים"
 
+msgid "Controller: Steer with the D-pad or left stick. Start pauses or resumes."
+msgstr "בקר משחק: משתמשים בלחצני הכיוון או במוט השמאלי כדי לכוון את הנחש. לחצן ההתחלה משהה את המשחק או ממשיך אותו."
+
 msgid "Language"
 msgstr "שפה"
 

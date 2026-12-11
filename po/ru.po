@@ -40,6 +40,9 @@ msgstr "Клавиши движения"
 msgid "Arrow keys"
 msgstr "Клавиши со стрелками"
 
+msgid "Controller: Steer with the D-pad or left stick. Start pauses or resumes."
+msgstr "Геймпад: управляйте змейкой крестовиной или левым стиком. Кнопка Start ставит игру на паузу или продолжает её."
+
 msgid "Language"
 msgstr "Язык"
 
